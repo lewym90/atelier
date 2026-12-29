@@ -114,7 +114,7 @@ export function odczytajMakijaz(c: HTMLCanvasElement, pts: ArrayLike<number>): O
   const brw = mediana([true, false].flatMap((p) => o.wielokat([...(p ? R.RIGHT_BROW_LOWER : R.LEFT_BROW_LOWER).map(q), ...[...(p ? R.RIGHT_BROW_UPPER : R.LEFT_BROW_UPPER)].reverse().map(q)], 12)));
   l.brows = { color: labNaHex([Math.min(brw[0], 45), brw[1], brw[2]]), intensity: 0.35, finish: "satin" }; zn.push("brows");
   const w = warunki(c, pts);
-  return { look: l, znalezione: zn, uwaga: w.ok ? undefined : "Na tym zdjęciu światło albo ustawienie twarzy zmienia kolory, więc popraw je według oka." };
+  return { look: l, znalezione: zn, uwaga: w.ok ? undefined : "Na tym zdjęciu światło albo ustawienie twarzy zmienia kolory, więc popraw je na oko." };
 }
 
 export type Stan = "rowno" | "popraw" | "brak";
@@ -159,7 +159,7 @@ export function ocenMakijaz(c: HTMLCanvasElement, pts: ArrayLike<number>): { war
     const dk = kp.kat - kl.kat, dd = kp.dlugosc / kl.dlugosc, uw: string[] = [];
     if (Math.abs(dk) > 8) uw.push(`${dk < 0 ? "Prawa" : "Lewa"} kreska idzie niżej. Podnieś jej koniec w stronę końca brwi.`);
     if (dd > 1.25 || dd < 0.8) uw.push(`${dd < 1 ? "Prawa" : "Lewa"} kreska jest krótsza. Dołóż jej odrobinę długości.`);
-    wyn.push(uw.length ? { co: "Kreska", stan: "popraw", tekst: uw.join(" ") } : { co: "Kreska", stan: "rowno", tekst: "Obie kreski mają podobny kąt oraz długość." });
+    wyn.push(uw.length ? { co: "Kreska", stan: "popraw", tekst: uw.join(" ") } : { co: "Kreska", stan: "rowno", tekst: "Obie kreski mają podobny kąt i podobną długość." });
   } else if (kp || kl) wyn.push({ co: "Kreska", stan: "popraw", tekst: `Skrzydełko widać tylko po ${kp ? "prawej" : "lewej"} stronie.` });
   else wyn.push({ co: "Kreska", stan: "brak", tekst: "Nie widzę skrzydełka kreski, więc jej nie oceniam." });
   const r = z.iod * 0.06, dp = mediana(o.kolo(q(50), r))[1] - mediana(o.kolo(q(210), r * 0.7))[1], dl = mediana(o.kolo(q(280), r))[1] - mediana(o.kolo(q(430), r * 0.7))[1];
@@ -167,7 +167,10 @@ export function ocenMakijaz(c: HTMLCanvasElement, pts: ArrayLike<number>): { war
   else if (Math.abs(dp - dl) > 3.2) wyn.push({ co: "Róż", stan: "popraw", tekst: `${dp < dl ? "Prawy" : "Lewy"} policzek ma mniej koloru. Dołóż tam cienką warstwę.` });
   else wyn.push({ co: "Róż", stan: "rowno", tekst: "Policzki mają podobną ilość koloru." });
   const up = mediana(o.wielokat([61, 40, 37, 0, 17, 84, 91].map(q))), ul = mediana(o.wielokat([291, 270, 267, 0, 17, 314, 321].map(q)));
-  wyn.push(deltaE(up, ul) > 7 ? { co: "Usta", stan: "popraw", tekst: `Kolor po ${up[0] > ul[0] ? "prawej" : "lewej"} stronie ust jest słabszy.` } : { co: "Usta", stan: "rowno", tekst: "Kolor na ustach jest równy." });
+  // naturalne usta maja kolor blisko skory: bez pomadki nie ma czego oceniac
+  const sk = mediana([...o.kolo(q(210), r * 0.7), ...o.kolo(q(430), r * 0.7)]), nas = Math.max(Math.hypot(up[1], up[2]), Math.hypot(ul[1], ul[2])) - Math.hypot(sk[1], sk[2]), ciemn = sk[0] - (up[0] + ul[0]) / 2;
+  if (Math.max(up[1], ul[1]) - sk[1] < 12 && nas < 10 && ciemn < 26) wyn.push({ co: "Usta", stan: "brak", tekst: "Nie widzę pomadki, więc ust nie oceniam." });
+  else wyn.push(deltaE(up, ul) > 7 ? { co: "Usta", stan: "popraw", tekst: `Kolor po ${up[0] > ul[0] ? "prawej" : "lewej"} stronie ust jest słabszy.` } : { co: "Usta", stan: "rowno", tekst: "Kolor na ustach jest równy." });
   return { warunki: w, wyniki: wyn };
 }
 /** Trwalosc: ile koloru zostalo wzgledem pierwszego zdjecia. Liczone wzgledem skory, zeby zmiana swiatla mniej przeszkadzala. */

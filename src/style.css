@@ -124,3 +124,17 @@ html[data-motyw=ciemny] :is(.trend,.wiersz,.rzecz,.kand-g,.smuga-duza,.form-smug
 
 /* przewija sie srodek, a nie sam arkusz: rogi zostaja czyste */
 .arkusz[open]{display:flex;flex-direction:column;overflow:hidden}.arkusz-w{overflow-y:auto;overscroll-behavior:contain;flex:0 1 auto;min-height:0}.arkusz-w>*{flex-shrink:0}.arkusz-w .uchwyt{position:sticky;top:0;z-index:2;background:var(--jedwab)}
+/* po przegladzie */
+.ekran .wybor,.arkusz:not(.ciemny) .wybor{flex-wrap:wrap;margin:0;padding:0;overflow:visible}.wybor button{padding:10px 14px}.pole .etyk+.wybor{margin-top:2px}
+.nagrywarka footer .etyk{margin-bottom:-8px;opacity:.85}
+.przyda{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 10px}.przyda span{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:.88rem;font-weight:500;gap:6px;line-height:1.25}
+html[data-motyw=ciemny] .przyda .smuga{background:#FBF0F2;border-radius:12px}
+.do-zakupow{border-bottom:1px solid var(--linia);color:inherit}.do-zakupow>.ikona:first-child{color:var(--roz)}
+.plan li{align-items:flex-start}.plan-t{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column}.plan li>.ikona{align-self:center;color:var(--cichy)}
+.data-w .slowa{font-size:clamp(2.6rem,13vw,4rem);letter-spacing:-.03em;line-height:1}
+.dzis>.blok:has(>.siatka){margin-top:6px}
+.komunikat{gap:6px;padding:8px 18px;min-height:52px}.komunikat span{padding-right:8px}.komunikat button{min-height:44px;padding:0 8px;text-align:left;line-height:1.2}
+.skaner{position:static}.skaner-w{display:grid;overflow:hidden;border-radius:18px}.skaner-w video,.skaner-w .ramka{grid-area:1/1}.skaner-w .ramka{position:static;align-self:center;justify-self:center;width:76%;box-shadow:0 0 0 2000px #1f050e66}
+.lustro-w{background:linear-gradient(150deg,#ffffff24,#ffffff05 45%,#ffffff17),#2a0510a8}
+.przelacz.pusty{visibility:hidden}.kandydat .mam{min-height:0;margin-bottom:4px}
+@media (min-width:760px){.lustro-dol{padding-top:24px;justify-content:center}.lustro-akcje{position:static;margin-bottom:10px}.lustro-gora{right:442px}.przelacz{margin:0 auto}}

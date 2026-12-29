@@ -214,7 +214,7 @@ case "\${1:-pomoc}" in
 atelier stan              – czy działa, wersje, miejsce na dysku
 atelier haslo             – zmiana hasła do aplikacji
 atelier kod               – zmiana kodu do kulis (listy)
-atelier imie Agata        – imię w powitaniu
+atelier imie Imię         – imię w powitaniu
 atelier limit 6           – miesięczny limit na AI w dolarach
 atelier klucz             – ponowne wczytanie klucza AI z Trendo
 atelier ciasteczka        – wklej cookies.txt, gdy Instagram blokuje

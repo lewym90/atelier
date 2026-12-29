@@ -19,7 +19,7 @@ export class Malarz {
   constructor(plotno?: HTMLCanvasElement) {
     this.plotno = plotno ?? document.createElement("canvas");
     const r = createRenderer(this.plotno);
-    if (!r) throw new Error("Ta przeglądarka nie obsługuje lustra (brak WebGL2).");
+    if (!r) throw new Error("Lustro nie działa w tej przeglądarce. Otwórz Atelier w Safari.");
     this.r = r;
   }
   maluj(zr: HTMLVideoElement | HTMLCanvasElement, w: number, h: number, pts: ArrayLike<number> | null, look: LookConfig,

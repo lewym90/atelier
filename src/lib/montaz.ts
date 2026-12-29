@@ -5,7 +5,7 @@ export interface Napis { od: number; do: number; tekst: string }
 const mb = () => import("mediabunny");
 async function kodeki() {
   const m = await mb(), v = await m.getFirstEncodableVideoCodec(["avc", "hevc", "vp9", "vp8"], { width: SZ, height: WY }), mp4 = v === "avc" || v === "hevc";
-  const a = await m.getFirstEncodableAudioCodec(mp4 ? ["aac", "opus"] : ["opus"]); if (!v) throw new Error("Ten telefon nie potrafi zapisać filmu w przeglądarce. Udostępnij ujęcia osobno.");
+  const a = await m.getFirstEncodableAudioCodec(mp4 ? ["aac", "opus"] : ["opus"]); if (!v) throw new Error("Ten telefon nie potrafi zapisać filmu w przeglądarce. Zaktualizuj system i spróbuj ponownie.");
   return { v: v as VideoCodec, a: a as AudioCodec | null, mp4 };
 }
 export function rysujNapis(c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, t: string, W = SZ, H = WY) {

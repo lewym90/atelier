@@ -1,6 +1,8 @@
 import { effect, signal } from "@preact/signals";
 import type { LookConfig } from "../engine/look";
 import { Tabela } from "./magazyn";
+/** Odhacza punkt planu, gdy rzecz zrobila sie sama. */
+export const zalicz = (id: string) => { if (!plan.wez(id)?.zrobione) plan.zapisz(id, { zrobione: true }); };
 export const RODZAJE = { podklad: "Podkład", korektor: "Korektor", puder: "Puder", bronzer: "Bronzer", roz: "Róż", rozswietlacz: "Rozświetlacz", cienie: "Cienie", eyeliner: "Eyeliner", kredka: "Kredka do oczu", tusz: "Tusz do rzęs", brwi: "Do brwi", pomadka: "Pomadka", konturowka: "Konturówka", blyszczyk: "Błyszczyk", baza: "Baza", utrwalacz: "Utrwalacz", pielegnacja: "Pielęgnacja", pedzel: "Pędzel i gąbka", inne: "Inne" } as const;
 export type Rodzaj = keyof typeof RODZAJE;
 export type Wykonczenie = "matte" | "satin" | "gloss";
@@ -25,8 +27,9 @@ export const ustawDzien = (c: Partial<ReturnType<typeof dzien>>) => wspolne.zapi
 export interface Ust { imie: string; otwarte: boolean; motyw: "auto" | "jasny" | "ciemny" }
 export const ust = signal<Ust>({ imie: "", otwarte: false, motyw: "auto", ...JSON.parse(localStorage.getItem("atelier-ust") || "{}") });
 effect(() => { localStorage.setItem("atelier-ust", JSON.stringify(ust.value)); const m = ust.value.motyw; document.documentElement.dataset.motyw = m === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "ciemny" : "jasny") : m; });
-export const komunikat = signal<{ tekst: string; akcja?: { nazwa: string; f: () => void } } | null>(null);
-let z = 0; export const powiedz = (tekst: string, akcja?: { nazwa: string; f: () => void }, ile = akcja ? 6000 : 3200) => { komunikat.value = { tekst, akcja }; clearTimeout(z); z = window.setTimeout(() => (komunikat.value = null), ile); };
+export const komunikat = signal<{ tekst: string; akcja?: Akcja; druga?: Akcja } | null>(null);
+let z = 0; type Akcja = { nazwa: string; f: () => void }; export const powiedz = (tekst: string, akcja?: Akcja, ile = akcja ? 6000 : 3200, druga?: Akcja) => { komunikat.value = { tekst, akcja, druga }; clearTimeout(z); z = window.setTimeout(() => (komunikat.value = null), ile); };
+export const doZakupow = () => powiedz("Dodane do zakupów.", { nazwa: "Zobacz", f: () => { location.hash = "/zakupy"; } });
 /** Look niesiony miedzy ekranami, np. z rolki do lustra. */
 export const doLustra = signal<{ look: LookConfig; nazwa: string } | null>(null);
 /** Data w formacie RRRR-MM-DD wedlug czasu w telefonie. */
