@@ -1,0 +1,7 @@
+<!doctype html><base href="/"><body style="margin:0;background:#222;display:flex;flex-wrap:wrap;gap:6px"><script type="module">
+import {LOOKI} from "/src/dane/looki.ts"; import {pomaluj} from "/src/lib/malarz.ts"; import s from "/src/gen/sample_landmarks.json";
+const i=new Image(); i.src="/demo/modelka.jpg"; await i.decode(); const c=document.createElement("canvas"); c.width=1600;c.height=1067;c.getContext("2d").drawImage(i,0,0);
+const p=s.points.flatMap(x=>[x[0],x[1]]);
+for(const l of LOOKI){const k=pomaluj(c,p,l.look,1600);const d=document.createElement("canvas");d.width=620;d.height=600;d.getContext("2d").drawImage(k,480,150,880,850,0,0,620,600);document.body.append(d)}
+document.title="gotowe";
+</script>

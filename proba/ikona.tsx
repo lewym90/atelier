@@ -1,0 +1,5 @@
+import "@fontsource-variable/bodoni-moda/opsz.css"; import {render} from "preact"; import {Lakier} from "../src/grafika/lakier"; import {rysujSmuge} from "../src/grafika/smuga";
+const s=1024; render(<div id="ik" style={`position:relative;width:${s}px;height:${s}px;overflow:hidden`}><style>{`.lakier{position:absolute;inset:0;width:100%;height:100%}`}</style><Lakier kolor="#8A1236"/><canvas id="c" width={s} height={s} style="position:absolute;inset:0"/></div>,document.body);
+document.body.style.margin="0"; await document.fonts.load('500 800px "Bodoni Moda Variable"'); const c=(document.getElementById("c") as HTMLCanvasElement).getContext("2d")!;
+const g=c.createLinearGradient(0,150,0,900); g.addColorStop(0,"#FFFFFF"); g.addColorStop(.55,"#FBE4EA"); g.addColorStop(1,"#E9B9C6"); c.font='500 860px "Bodoni Moda Variable"'; c.textAlign="center"; c.shadowColor="#2a0510aa"; c.shadowBlur=40; c.shadowOffsetY=14; c.fillStyle=g; c.fillText("A",s/2-6,s*.8); c.shadowBlur=26;
+c.save(); c.translate(s/2,s*.63); c.rotate(-.1); c.drawImage(rysujSmuge("#E0476F","gloss",3.3,760,330),-400,-165); c.restore(); setTimeout(()=>document.title="gotowe",1500);
