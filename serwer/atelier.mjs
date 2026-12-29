@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { ofertyZHtml, pasuje, mocneSlowa, ulozOferty, sklepZ, zl, norm, cytatPrawdziwy, domena, werdykt, htmlNaTekst, okna, vttNaTekst, koszt, przesiejTrendy, polacz } from './narzedzia.mjs';
+import { odcienZHtml, ofertyZHtml, pasuje, mocneSlowa, ulozOferty, sklepZ, zl, norm, cytatPrawdziwy, domena, werdykt, htmlNaTekst, okna, vttNaTekst, koszt, przesiejTrendy, polacz } from './narzedzia.mjs';
 
-export const WERSJA = '1.1.0';
+export const WERSJA = '1.3.0';
 const E = process.env, PORT = Number(E.PORT || 19020), DANE = E.ATELIER_DANE || './dane';
 const YTDLP = E.ATELIER_YTDLP || 'yt-dlp', FFMPEG = E.ATELIER_FFMPEG || 'ffmpeg', FFPROBE = E.ATELIER_FFPROBE || 'ffprobe';
 const ORIGINS = (E.ATELIER_ORIGINS || 'https://lewym90.github.io,http://localhost:5199,http://localhost:4199').split(',');
@@ -277,7 +277,7 @@ async function pobierz(url, maks = 900e3) {
     if (!(await bezpieczny(b))) return null;
     let r; try { r = await fetch(b, { redirect: 'manual', signal: AbortSignal.timeout(14e3), headers: { 'user-agent': UA_PRZEGLADARKI, accept: 'text/html,application/json,text/vtt,*/*', 'accept-language': 'pl,en;q=0.8' } }); } catch { return null; }
     const loc = r.headers.get('location'); if (r.status >= 300 && r.status < 400 && loc) { b = new URL(loc, b).href; continue; }
-    if (!r.ok) return { url: b, tekst: '' };
+    if (!r.ok) return { url: b, tekst: '', kod: r.status };
     const k = []; let n = 0; try { for await (const c of r.body) { k.push(c); n += c.length; if (n > maks) break; } } catch { /* urwane */ }
     return { url: b, tekst: Buffer.concat(k).toString('utf8') };
   } return null;
@@ -325,6 +325,15 @@ async function odczytajCeny(adresy, q) {
   }));
   const oferty = ulozOferty(ok).slice(0, 14); for (const o of oferty) bez.delete(o.domena);
   return { oferty, bez_ceny: [...bez.values()].slice(0, 8), przejrzane };
+}
+/** Strony marek, z ktorych pochodza odcienie kreatora. Inglot nie wpuszcza programow, wiec go nie pytamy. */
+const STRONY_MAREK = new Set(['goldenrose.pl', 'wibo.pl', 'www.catrice.eu', 'www.essence.eu', 'www.kikocosmetics.com', 'www.nyxcosmetics.pl', 'www.maybelline.pl', ...(E.ATELIER_TEST ? ['127.0.0.1'] : [])]);
+/** Czy odcien nadal jest na stronie marki i ile kosztuje. null znaczy, ze nie wiadomo. Bez AI. */
+async function sprawdzOdcien(u, h) {
+  const p = await pobierz(u.split('#')[0], 3e6); if (!p) return null;
+  if (p.kod) return p.kod === 404 || p.kod === 410 ? { s: 'brak', c: null } : null;
+  const ost = (a) => decodeURIComponent(new URL(a).pathname).replace(/\/$/, '').split('/').pop(); if (ost(p.url) !== ost(u)) return { s: 'brak', c: null };
+  const { stan, cena } = odcienZHtml(p.tekst, h, /kikocosmetics/.test(p.url)); return { s: stan, c: cena };
 }
 /** Raz dziennie zaglada na te same strony. Bez AI, wiec nic nie kosztuje. */
 export async function pilnujCen() {
@@ -461,6 +470,13 @@ zgodne i rozne: krótko po polsku, co się zgadza i co się różni, tylko jeśl
     etap('Odczytuję ceny');
     const w = await odczytajCeny([...web.values()].map((z) => z.uri).slice(0, 28), q);
     const wyn = { szukano: co, ...w, data: dzis(), czas: teraz() }; if (w.oferty.length) pamietaj(pk, wyn); return wyn;
+  },
+  async odcienie({ lista }) {
+    const l = (Array.isArray(lista) ? lista : []).slice(0, 60).map((x) => ({ u: String(x?.u || '').slice(0, 400), h: String(x?.h || '').toLowerCase() })).filter((x) => { try { const a = new URL(x.u); return STRONY_MAREK.has(a.hostname) && (a.protocol === 'https:' || !!E.ATELIER_TEST) && /^[0-9a-f]{6}$/.test(x.h); } catch { return false; } }), w = {};
+    for (let i = 0; i < l.length; i += 4) await Promise.all(l.slice(i, i + 4).map(async ({ u, h }) => {
+      const k = u + '|' + h, pk = 'odcien1|' + k; let r = zPamieci(pk, 3); if (!r) { r = await sprawdzOdcien(u, h).catch(() => null); if (r) pamietaj(pk, r); } if (r) w[k] = r;
+    }));
+    return w;
   },
   async obietnica({ tekst, produkt }, etap) {
     const t = String(tekst || '').slice(0, 300); if (t.length < 6) throw blad('Brak treści do sprawdzenia.', 400);

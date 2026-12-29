@@ -2,3 +2,4 @@ node_modules
 *.log
 proba/*.png
 proba/twarze
+__pycache__

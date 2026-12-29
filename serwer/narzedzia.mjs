@@ -160,3 +160,16 @@ export function ulozOferty(wszystkie) {
   return l.sort((a, b) => a.podejrzana - b.podejrzana || a.cena - b.cena);
 }
 export const zl = (n) => n.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' zł';
+/** Stan jednego odcienia na stronie marki. Sklep z lista wariantow podaje kolor kazdego z nich, reszta ma osobna strone na odcien albo nie sprzedaje sama. */
+export function odcienZHtml(html, hex, kiko = false) {
+  const m = /data-product_variations="([^"]{20,})"/.exec(html); // WooCommerce (Golden Rose)
+  if (m) try {
+    const v = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')).filter((x) => Object.values(x.attributes || {}).some((a) => String(a).toLowerCase().replace('#', '') === hex));
+    if (v.length) { const j = v.find((x) => x.is_in_stock); return { stan: j ? 'jest' : 'brak', cena: Number((j || v[0]).display_price) || null }; }
+    return { stan: 'brak', cena: null };
+  } catch { /* zepsute dane: ponizej ogolny odczyt */ }
+  // jedna oferta na stronie odcienia; Catrice pisze "pricecurrency" mala litera, a Kiko zawsze podaje brak, bo stan doczytuje dopiero w przegladarce
+  const o = /"offers"\s*:\s*\{[^{}]*\}/.exec(html)?.[0] || '', cena = /"price"\s*:\s*"?([\d.]+)/.exec(o)?.[1];
+  const g = ofertyZHtml(html, 'https://x.pl/')[0];
+  return { stan: !kiko && (/OutOfStock|SoldOut|Discontinued/i.test(o) || g?.dostepny === false) ? 'brak' : 'jest', cena: cena && /"priceCurrency"\s*:\s*"PLN"/i.test(o) ? Number(cena) : g?.cena ?? null };
+}

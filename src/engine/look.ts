@@ -19,7 +19,7 @@ export function pusty(): LookConfig {
   return {
     base: p("#E3BFA6"), contour: p("#9A6B52"), blush: p("#D9707C"), highlighter: p("#F6E2D3"), eyeshadow: p("#9B6A5E", 0, "matte"),
     shimmer: p("#F0D9C4"), eyeliner: p("#1D1114"), lashes: p("#17100F"), brows: p("#4B362B"), lipliner: p("#9C4A4C"),
-    lipstick: p("#B5484F"), shape: { ...DEFAULT_SHAPE },
+    lipstick: p("#B5484F", 0, "matte"), shape: { ...DEFAULT_SHAPE },
   };
 }
 export function look(czesc: Partial<Record<ProductName, [string, number, Finish?]>>, shape: Partial<Shape> = {}): LookConfig {

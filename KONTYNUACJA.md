@@ -13,8 +13,8 @@ Notatka dla następnej sesji.
 
 ## Testy
 1. `npm run build`
-2. `node --no-warnings test/serwer.test.mjs` (21 testów serwera, bez sieci)
-3. Przejazdy po ekranach: `node --no-warnings proba/atrapa-ai.mjs`, `npx vite preview --port 4199`, potem `node proba/e1.mjs` do `e10.mjs`. Kamera: film z twarzą w `/tmp/kam.mjpeg` (komenda w historii przejazdów: zdjęcie `public/demo/modelka.jpg` zapętlone przez ffmpeg do mjpeg). Zrzuty lądują w `/tmp/zrzuty`.
+2. `node --no-warnings test/serwer.test.mjs` (22 testy serwera, bez sieci)
+3. Przejazdy po ekranach: `node --no-warnings proba/atrapa-ai.mjs`, `npx vite preview --port 4199`, potem `node proba/e1.mjs` do `e11.mjs`. Kamera: film z twarzą w `/tmp/kam.mjpeg` (komenda w historii przejazdów: zdjęcie `public/demo/modelka.jpg` zapętlone przez ffmpeg do mjpeg). Zrzuty lądują w `/tmp/zrzuty`.
 4. Wierność analizy: `proba/analiza.html` przez `proba/zrzut.mjs`.
 
 ## Czego nie sprawdzono poza symulatorem
@@ -42,3 +42,12 @@ Autor odrzucił pierwszą wersję („jak maski dla dzieci”). Silnik napisany 
 - Ta sama klatka idzie do wykrywania i na ekran. Nie wracać do rysowania wprost z `<video>`, bo makijaż zaczyna „pływać”.
 - Próby: `proba/lab.html` (zbliżenia), `proba/ruch.html` (błąd w ruchu). Potrzebują zdjęć w `proba/twarze` (poza repozytorium).
 - Zmierzone w próbie ruchu: średni błąd 1,62 px zamiast 2,59 px. Płynność na prawdziwym iPhonie niesprawdzona.
+
+## Kreator i kosmetyki w odcieniach (30.12.2026, wersja 1.3.0)
+- `src/ekrany/Kreator.tsx`: rozwijana lista odcieni dla 11 elementów, w lustrze pod „Kreator” (`/lustro/kreator`). Zapis prowadzi na `/makijaz/<id>`, gdzie `Dobor.tsx` daje po trzy kosmetyki na element.
+- Odcienie nie są wymyślone. `narzedzia/odcienie.py` zbiera je ze stron 8 marek (tylko te, których robots.txt pozwala), `katalog.py` czyści, `listy.py` układa listy: każda pozycja to środek trzech prawie identycznych odcieni z różnych produktów co najmniej dwóch marek. Pilnuje tego `test/odcienie.spec.ts` (`npx vitest run`). Wyjątki (Oliwkowy, Khaki, Granat, Jasny nude, Jasny róż) są w `DOD`; ekran mówi wtedy „Podobny odcień”.
+- Nowy zbiór: `odcienie.py <folder>` (ponad 10 minut, w tle), `katalog.py <folder>`, `listy.py <folder>`. Liczba odcieni może się zmienić i wtedy trzeba przejrzeć nazwy w `N`. Nie ucinać wyjścia `listy.py` przez `| head`, bo przerwie zapis.
+- Wykluczone: Eveline i Paese (robots.txt), Hebe, Notino, Sephora (403). Inglot po zebraniu danych zaczął odsyłać weryfikację, więc serwer go nie pyta.
+- Serwer, zadanie `odcienie`: bez AI sprawdza na stronach marek, czy odcień jest w sprzedaży, pamięta 3 dni. Kiko zawsze zwraca „OutOfStock” w danych strony, więc tej flagi nie bierzemy pod uwagę.
+- Kolor dotyczy próbki producenta, nie koloru na ustach. Na ekranie jest o tym zdanie.
+- Przejazd: `proba/e11.mjs` (także `LAPTOP=1`), z `NODE_USE_ENV_PROXY=1` przy atrapie, żeby serwer dosięgnął stron marek.
