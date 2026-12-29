@@ -28,3 +28,7 @@ Notatka dla następnej sesji.
 - `atelier wylacz` wyłącza wszystko poza danymi.
 - Wspólne z innymi aplikacjami zostają: środki i limity klucza Gemini z Trendo oraz adres IP serwera.
 - Sprawdzone na próbie z prawdziwym Caddy i udawanym systemd, nie na prawdziwym serwerze.
+
+## Miejsce na serwerze (29.12.2026)
+- Dysk 50 GB był zajęty w 92%, wolne 3,8 GB. Instalator Atelier wymaga 4 GB i słusznie się zatrzymał.
+- `serwer/zwolnij-miejsce.sh`: stare dzienniki, paczki apt i biblioteki do kart graficznych w lektorze Nawigacji (`/opt/nav-tts/venv`, 5,6 GB, po podmianie ok. 1,2 GB). Nie rusza danych ani kopii zapasowych, przy błędzie wraca stara wersja.
