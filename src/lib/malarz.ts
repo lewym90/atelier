@@ -1,52 +1,19 @@
-import { rgbToLab } from "../engine/color";
-import { activeProducts, maFine, type LookConfig } from "../engine/look";
-import { buildMasks, PROC_MAX_SIDE, PROC_MAX_SIDE_LIVE, processingSize, type MaskSet } from "../engine/masks";
-import { glossPercentiles } from "../engine/pigment";
-import { createRenderer, type GlossInputs, type Renderer } from "../engine/renderer";
-import { rysujFine } from "../engine/fine";
-
-function sredniaL(px: Float32Array, m: Float32Array): number {
-  let r = 0, g = 0, b = 0, n = 0;
-  for (let i = 0; i < m.length; i += 2) if (m[i] > 0.6) { r += px[i * 4]; g += px[i * 4 + 1]; b += px[i * 4 + 2]; n++; }
-  return n < 8 ? 0 : rgbToLab([r / n, g / n, b / n])[0];
-}
-
+import { konturyTwarzy, type Kontury, type Pamiec } from "../engine/kontur";
+import { PRODUCT_ORDER, type LookConfig } from "../engine/look";
+import { Pracownia } from "../engine/malowanie";
 export class Malarz {
-  readonly plotno: HTMLCanvasElement;
-  private r: Renderer;
-  private fine = document.createElement("canvas");
-  private maly = document.createElement("canvas");
-  constructor(plotno?: HTMLCanvasElement) {
-    this.plotno = plotno ?? document.createElement("canvas");
-    const r = createRenderer(this.plotno);
-    if (!r) throw new Error("Lustro nie działa w tej przeglądarce. Otwórz Atelier w Safari.");
-    this.r = r;
-  }
-  maluj(zr: HTMLVideoElement | HTMLCanvasElement, w: number, h: number, pts: ArrayLike<number> | null, look: LookConfig,
-    opcje: { lustro?: boolean; podzial?: number | null; dokladnie?: boolean } = {}) {
-    if (this.plotno.width !== w || this.plotno.height !== h) this.r.resize(w, h);
-    let maski: MaskSet = { quality: "live", width: 1, height: 1, scale: 1, interocular: 1, masks: {} };
-    const gloss: GlossInputs = {};
-    let fine: HTMLCanvasElement | null = null;
-    if (pts) {
-      const jakosc = opcje.dokladnie ? "exact" : "live";
-      maski = buildMasks(pts, w, h, activeProducts(look), jakosc, look.shape);
-      if (maFine(look)) { rysujFine(this.fine, pts, w, h, look); fine = this.fine; }
-      const naGloss = look.highlighter.intensity > 0 || look.lipstick.intensity > 0;
-      if (naGloss) {
-        const s = processingSize(w, h, opcje.dokladnie ? PROC_MAX_SIDE : PROC_MAX_SIDE_LIVE);
-        this.maly.width = s.width; this.maly.height = s.height;
-        const c = this.maly.getContext("2d", { willReadFrequently: true })!;
-        c.drawImage(zr, 0, 0, s.width, s.height);
-        const px = Float32Array.from(c.getImageData(0, 0, s.width, s.height).data);
-        if (look.highlighter.intensity > 0 && maski.masks.highlighter) gloss.highlighter = glossPercentiles(px, maski.masks.highlighter);
-        if (look.lipstick.intensity > 0 && maski.masks.lipstick) gloss.lipMean = sredniaL(px, maski.masks.lipstick);
-        if (look.lipstick.finish === "gloss" && maski.masks.lipstick) gloss.lipstick = glossPercentiles(px, maski.masks.lipstick);
-      }
+  readonly plotno: HTMLCanvasElement; private p: Pracownia; private pam: Pamiec = {}; private st: { k: Kontury; pts: unknown; zr: unknown; kr: string } | null = null;
+  constructor(plotno?: HTMLCanvasElement) { this.plotno = plotno ?? document.createElement("canvas"); this.p = new Pracownia(this.plotno); }
+  maluj(zr: HTMLVideoElement | HTMLCanvasElement, w: number, h: number, pts: ArrayLike<number> | null, look: LookConfig, opcje: { lustro?: boolean; podzial?: number | null; dokladnie?: boolean } = {}) {
+    let k: Kontury | null = null;
+    if (!pts) this.pam = {};
+    else if (PRODUCT_ORDER.some((n) => look[n].intensity > 0)) {
+      if (opcje.dokladnie && this.st && this.st.zr === zr && this.st.pts === pts && this.st.kr === look.shape.kreska) k = this.st.k;
+      else { k = konturyTwarzy(zr, pts, w, h, look.shape, this.pam, !opcje.dokladnie); if (opcje.dokladnie) this.st = { k, pts, zr, kr: look.shape.kreska }; }
     }
-    this.r.render(zr, fine, maski, look, gloss, { mirror: opcje.lustro, splitX: opcje.podzial ?? null });
+    this.p.maluj(zr, w, h, pts, k, look, { lustro: opcje.lustro, podzial: opcje.podzial });
   }
-  zwolnij() { this.r.dispose(); }
+  zwolnij() { this.p.zwolnij(); }
 }
 let wspolny: Malarz | null = null;
 /** Pomalowana kopia zdjecia. Jeden ukryty malarz obsluguje wszystkie miniatury. */

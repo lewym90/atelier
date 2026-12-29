@@ -32,3 +32,13 @@ Notatka dla następnej sesji.
 ## Miejsce na serwerze (29.12.2026)
 - Dysk 50 GB był zajęty w 92%, wolne 3,8 GB. Instalator Atelier wymaga 4 GB i słusznie się zatrzymał.
 - `serwer/zwolnij-miejsce.sh`: stare dzienniki, paczki apt i biblioteki do kart graficznych w lektorze Nawigacji (`/opt/nav-tts/venv`, 5,6 GB, po podmianie ok. 1,2 GB). Nie rusza danych ani kopii zapasowych, przy błędzie wraca stara wersja.
+
+## Lustro od nowa (29.12.2026, wersja 1.2.0)
+Autor odrzucił pierwszą wersję („jak maski dla dzieci”). Silnik napisany od zera, stare `masks/renderer/pigment/blur` usunięte.
+- `src/engine/kontur.ts`: dociąganie konturu ust, kącików i linii rzęs do prawdziwej krawędzi w obrazie. Na żywo pomiar co druga klatka, poprawki są względem twarzy.
+- `src/engine/ruch.ts`: stabilizacja bez opóźnienia. Ruch głowy przechodzi od razu, wygładzany jest tylko kształt.
+- `src/engine/shadery.ts`, `malowanie.ts`: pigment mnożony przez światło na skórze (wagi w wykładniku, żeby kolor nie szarzał), siatka 3D `src/gen/siatka.json` (MediaPipe, Apache 2.0), pełna rozdzielczość, osobne rzęsy jako geometria.
+- Nowy produkt `base` (Podkład). Kamera 1080p; gdy telefon nie nadąża, `Lustro.tsx` zmniejsza obraz.
+- Ta sama klatka idzie do wykrywania i na ekran. Nie wracać do rysowania wprost z `<video>`, bo makijaż zaczyna „pływać”.
+- Próby: `proba/lab.html` (zbliżenia), `proba/ruch.html` (błąd w ruchu). Potrzebują zdjęć w `proba/twarze` (poza repozytorium).
+- Zmierzone w próbie ruchu: średni błąd 1,62 px zamiast 2,59 px. Płynność na prawdziwym iPhonie niesprawdzona.

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { LOOKI } from "../dane/looki";
-import { OneEuroFilter } from "../engine/oneEuro";
+import { Ruch } from "../engine/ruch";
 import { kopia, napraw, NAZWY, pusty, type Finish, type LookConfig, type ProductName } from "../engine/look";
-import type { Shape } from "../engine/masks";
+import type { Shape } from "../engine/look";
 import { I } from "../grafika/ikony";
 import { modelka, PodgladLooku, ustawTwarz, twarz } from "../grafika/podglad";
 import { Smuga, type Finisz } from "../grafika/smuga";
@@ -15,13 +15,13 @@ import { doLustra, looki, pelna, powiedz, produkty, type Rodzaj } from "../lib/s
 import { naBlob, naPlotno, plikNaPlotno, twarzNaZdjeciu, wykrywacz } from "../lib/twarz";
 import { Arkusz, Blad, Etap, Guzik, Pole, podziel, useNieGasnie, wroc, Wybor, wybierzPlik } from "../ui";
 const PALETA: Record<ProductName, string[]> = {
-  lipstick: ["#C88C80", "#B4525B", "#D08C96", "#C2465A", "#B0121F", "#8A2F4C", "#6E1428", "#4A1420", "#A6523C", "#D96A5B"], lipliner: ["#944049", "#9A5F57", "#8F0F1A", "#551020", "#7A3B2E", "#A4626B"],
+  base: ["#F0D3BD", "#E3BFA6", "#D8AE90", "#C99A78", "#A87653"], lipstick: ["#C88C80", "#B4525B", "#D08C96", "#C2465A", "#B0121F", "#8A2F4C", "#6E1428", "#4A1420", "#A6523C", "#D96A5B"], lipliner: ["#944049", "#9A5F57", "#8F0F1A", "#551020", "#7A3B2E", "#A4626B"],
   eyeshadow: ["#C9A08F", "#8E5B52", "#5A3B34", "#A9929B", "#8D5A68", "#6B2A3A", "#4E5A2B", "#3F4A66", "#B07A4F"], shimmer: ["#F2EAF0", "#F3D9BF", "#E8C08A", "#E6B7B0", "#C9D3E6"], eyeliner: ["#1D1114", "#3A231A", "#3F4A22", "#551028", "#1E2A4A"], lashes: ["#17100F", "#3A231A", "#40101E"],
   brows: ["#2E2320", "#4B362B", "#6B4E3B", "#8A6A4F"], blush: ["#E0808A", "#D06E76", "#D98D80", "#A8395E", "#C9604F", "#B5566A"], contour: ["#8D6250", "#A67B5F", "#7A5546"], highlighter: ["#F7E3CF", "#F4ECF2", "#F0CFC0"],
 };
-const RODZ: Record<ProductName, Rodzaj[]> = { lipstick: ["pomadka", "blyszczyk"], lipliner: ["konturowka"], eyeshadow: ["cienie"], shimmer: ["cienie", "rozswietlacz"], eyeliner: ["eyeliner", "kredka"], lashes: ["tusz"], brows: ["brwi"], blush: ["roz"], contour: ["bronzer"], highlighter: ["rozswietlacz"] };
-const FIN: Record<ProductName, Finisz> = { lipstick: "satin", lipliner: "matte", eyeshadow: "puder", shimmer: "blask", eyeliner: "matte", lashes: "matte", brows: "puder", blush: "puder", contour: "puder", highlighter: "blask" };
-const KOL: ProductName[] = ["lipstick", "lipliner", "eyeshadow", "shimmer", "eyeliner", "lashes", "brows", "blush", "contour", "highlighter"];
+const RODZ: Record<ProductName, Rodzaj[]> = { base: ["podklad"], lipstick: ["pomadka", "blyszczyk"], lipliner: ["konturowka"], eyeshadow: ["cienie"], shimmer: ["cienie", "rozswietlacz"], eyeliner: ["eyeliner", "kredka"], lashes: ["tusz"], brows: ["brwi"], blush: ["roz"], contour: ["bronzer"], highlighter: ["rozswietlacz"] };
+const FIN: Record<ProductName, Finisz> = { base: "satin", lipstick: "satin", lipliner: "matte", eyeshadow: "puder", shimmer: "blask", eyeliner: "matte", lashes: "matte", brows: "puder", blush: "puder", contour: "puder", highlighter: "blask" };
+const KOL: ProductName[] = ["base", "lipstick", "lipliner", "eyeshadow", "shimmer", "eyeliner", "lashes", "brows", "blush", "contour", "highlighter"];
 /** Gdzie ustawic kadr szerokiego zdjecia, zeby twarz byla na srodku. */
 const kadrX = (c: HTMLCanvasElement, p: ArrayLike<number>) => { const x = (p[234 * 2] + p[454 * 2]) / 2 / c.width, wid = Math.min(1, 0.75 * (c.height / c.width)); return wid >= 0.98 ? 0.5 : Math.max(0, Math.min(1, (x - wid / 2) / (1 - wid))); };
 type Zr = { typ: "kamera" } | { typ: "zdjecie"; c: HTMLCanvasElement; p: ArrayLike<number>; moje: boolean };
@@ -34,17 +34,23 @@ export function Lustro({ start }: { start?: string }) {
   const zmien = (f: (l: LookConfig) => void) => { const l = kopia(look); f(l); setLook(l); };
   // plotno wypelnia ramke przez object-fit: cover, wiec suwak przeliczamy na piksele klatki
   const naKlatke = (u: number, w: number, h: number) => { const c = plRef.current!, W = c.clientWidth || w, H = c.clientHeight || h, sk = Math.max(W / w, H / h), dw = w * sk; return ((u * W - (W - dw) * poz.current) / dw) * w; };
-  const klatka = (src: HTMLVideoElement | HTMLCanvasElement, w: number, h: number, p: ArrayLike<number> | null, lustro: boolean) => {
-    const a = akt.current, tr = a.tryb === "trenuj"; malarz.current!.maluj(src, w, h, tr ? null : p, a.look, { lustro, podzial: !tr && a.podzial !== null ? naKlatke(a.podzial, w, h) : null, dokladnie: src instanceof HTMLCanvasElement });
+  const klatka = (src: HTMLVideoElement | HTMLCanvasElement, w: number, h: number, p: ArrayLike<number> | null, lustro: boolean, dokladnie = true) => {
+    const a = akt.current, tr = a.tryb === "trenuj"; malarz.current!.maluj(src, w, h, tr ? null : p, a.look, { lustro, podzial: !tr && a.podzial !== null ? naKlatke(a.podzial, w, h) : null, dokladnie });
     const l = liRef.current!; if (l.width !== w || l.height !== h) { l.width = w; l.height = h; } const c = l.getContext("2d")!; c.clearRect(0, 0, w, h); if (tr && p) rysujLinie(c, p, w, a.linia, a.look, lustro, performance.now() / 1000);
   };
   useEffect(() => { try { malarz.current = new Malarz(plRef.current!); } catch (e) { setBlad((e as Error).message); setStan("blad"); } return () => { malarz.current?.zwolnij(); malarz.current = null; }; }, []);
   useEffect(() => {
-    if (zr.typ !== "kamera" || !malarz.current) return; let zyje = true, s: MediaStream | null = null, raf = 0; const f = new OneEuroFilter({ minCutoff: 1.6, beta: 0.35 }), v = wiRef.current!; let brak = 0; setStan("laduje"); setBlad("");
+    if (zr.typ !== "kamera" || !malarz.current) return; let zyje = true, s: MediaStream | null = null, raf = 0; const f = new Ruch(), v = wiRef.current!, kl = document.createElement("canvas"), kx = kl.getContext("2d", { alpha: false })!; let skala = 1, czas = 0, ile = 0, pok = 0, pok0 = 0; const licz = (_: number, m: { presentedFrames: number }) => { pok = m.presentedFrames; if (zyje) (v as any).requestVideoFrameCallback(licz); }; if ("requestVideoFrameCallback" in v) (v as any).requestVideoFrameCallback(licz); let brak = 0; setStan("laduje"); setBlad("");
     (async () => {
       try {
         const kam = otworzKamere(v); const [strum, w] = await Promise.all([kam, wykrywacz()]); s = strum; if (!zyje) { zamknijKamere(s); return; } setStan("gotowe"); let czasKl = -1;
-        const petla = () => { if (!zyje) return; raf = requestAnimationFrame(petla); if (v.readyState < 2 || v.currentTime === czasKl || document.hidden) return; czasKl = v.currentTime; const t = performance.now(), p = w.detect(v, t); if (p) { brak = 0; ost.current = f.filter(p, t / 1000); setWidzi(true); } else if (++brak > 12) { ost.current = null; f.reset(); setWidzi(false); } klatka(v, v.videoWidth, v.videoHeight, ost.current, true); };
+        const petla = () => { if (!zyje) return; raf = requestAnimationFrame(petla); if (v.readyState < 2 || v.currentTime === czasKl || document.hidden) return; czasKl = v.currentTime; const t = performance.now(), W = Math.round(v.videoWidth * skala), H = Math.round(v.videoHeight * skala);
+          // jedna i ta sama klatka idzie do pomiaru oraz na ekran, inaczej makijaz spoznialby sie za twarza
+          if (kl.width !== W || kl.height !== H) { kl.width = W; kl.height = H; ost.current = null; f.reset(); } kx.drawImage(v, 0, 0, W, H);
+          const p = w.detect(kl, t); if (p) { brak = 0; ost.current = f.krok(p, t / 1000); setWidzi(true); } else if (++brak > 4) { ost.current = null; f.reset(); if (brak > 12) setWidzi(false); }
+          klatka(kl, W, H, ost.current, true, false);
+          // gdy telefon nie nadaza, zmniejszam obraz zamiast gubic klatki
+          czas += performance.now() - t; if (++ile === 40) { if ((czas / ile > 34 || (pok0 && (pok - pok0) / ile > 1.7)) && Math.min(W, H) > 560) skala *= 0.8; czas = ile = 0; pok0 = pok; } };
         petla();
       } catch (e) { if (!zyje) return; setBlad((e as Error).message || "Lustro nie uruchomiło się."); setStan("blad"); }
     })();

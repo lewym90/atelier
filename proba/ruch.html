@@ -1,0 +1,15 @@
+<!doctype html><base href="/"><body style="margin:0;background:#222"><script type="module">
+import {LOOKI} from "/src/dane/looki.ts"; import {Malarz} from "/src/lib/malarz.ts"; import {Ruch} from "/src/engine/ruch.ts"; import {OneEuroFilter} from "/src/engine/oneEuro.ts"; import {wykrywacz,naPlotno,twarzNaZdjeciu} from "/src/lib/twarz.ts";
+const q=new URLSearchParams(location.search), i=new Image(); i.src="/proba/twarze/"+(q.get("f")||"modelka")+".jpg"; await i.decode(); const c=naPlotno(i,i.naturalWidth,i.naturalHeight,1600), w=await wykrywacz();
+const p0=await twarzNaZdjeciu(c); const W=720,H=1280,k=document.createElement("canvas");k.width=W;k.height=H;const x=k.getContext("2d"); const cx=(p0[234*2]+p0[454*2])/2, cy=(p0[21]+p0[152*2+1])/2, iod0=Math.hypot(p0[66]-p0[526],p0[67]-p0[527]);
+const M=t=>{const s=(250/iod0)*(1+.18*Math.sin(t*1.7)),a=.22*Math.sin(t*2.3),X=W/2+110*Math.sin(t*3.1),Y=H/2+70*Math.sin(t*2.1+1);return [s*Math.cos(a),s*Math.sin(a),X,Y]};
+const rys=(t)=>{const [a,b,X,Y]=M(t);x.setTransform(1,0,0,1,0,0);x.fillStyle="#888";x.fillRect(0,0,W,H);x.setTransform(a,b,-b,a,X-(a*cx-b*cy),Y-(b*cx+a*cy));x.drawImage(c,0,0)}, praw=(t,p)=>{const [a,b,X,Y]=M(t),o=[];for(let j=0;j<p.length;j+=2)o.push(a*(p[j]-cx)-b*(p[j+1]-cy)+X,b*(p[j]-cx)+a*(p[j+1]-cy)+Y);return o};
+// wzorzec: srednia wielu wykryc sprowadzonych do zdjecia
+const N=90,sur=[];for(let n=0;n<N;n++){rys(n/30);let e=null;for(let z=0;z<4&&!e;z++)e=w.detect(k,performance.now());if(!e){console.log("px brak twarzy w klatce",n);e=sur[n-1]}sur.push(Array.from(e))}
+const wz=new Float64Array(p0.length);for(let n=0;n<N;n++){const [a,b,X,Y]=M(n/30),s2=a*a+b*b;for(let j=0;j<wz.length;j+=2){const u=sur[n][j]-X,v=sur[n][j+1]-Y;wz[j]+=((a*u+b*v)/s2+cx)/N;wz[j+1]+=((-b*u+a*v)/s2+cy)/N}}
+const bl=(f)=>{let s=0,mx=0,d=0,m=0,pop=null;for(let n=0;n<N;n++){const o=f(sur[n],n/30),r=praw(n/30,wz),e=[];for(const j of [61,291,0,17,33,263,159,386,133,362]){e.push(o[j*2]-r[j*2],o[j*2+1]-r[j*2+1])}if(n>10){for(let j=0;j<e.length;j+=2){const h=Math.hypot(e[j],e[j+1]);s+=h;m++;mx=Math.max(mx,h);if(pop)d+=Math.hypot(e[j]-pop[j],e[j+1]-pop[j+1])}}pop=e}return `srednio ${(s/m).toFixed(2)} px, najgorzej ${mx.toFixed(2)} px, drganie ${(d/m).toFixed(2)} px`};
+const st=new OneEuroFilter({minCutoff:1.6,beta:.35}),no=new Ruch(); console.log("bez filtra:",bl(p=>p)); console.log("stary:",bl((p,t)=>st.filter(p,t))); console.log("nowy:",bl((p,t)=>no.krok(p,t)));
+// obraz na zywo
+const m=new Malarz(),l=LOOKI.find(z=>z.id===(q.get("l")||"czerwien")).look,r=new Ruch();document.body.style.display="flex";let T=0;for(let n=0;n<N;n++){rys(n/30);const p=r.krok(sur[n],n/30),t=performance.now();m.maluj(k,W,H,p,l,{});T+=performance.now()-t;if([20,37,54,71,88].includes(n)){const d=document.createElement("canvas");d.width=370;d.height=560;d.getContext("2d").drawImage(m.plotno,60,190,600,908,0,0,370,560);document.body.append(d)}}console.log("czesc na procesorze",(T/N).toFixed(1),"ms");
+document.title="gotowe";
+</script>

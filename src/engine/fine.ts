@@ -1,18 +1,13 @@
-/**
- * Ostre ksztalty: kreska, konturowka i rzesy. Rysowane sciezkami na plotnie
- * w wiekszej rozdzielczosci niz miekkie maski, z wygladzaniem krawedzi.
- * Kanaly: R kreska, G konturowka, B rzesy.
- */
+/** Geometria oka i kreski, wspolna dla makijazu, linii pomocniczych oraz pomiaru symetrii. */
 import constants from "../gen/constants.json";
-import type { LookConfig } from "./look";
-import type { Shape } from "./masks";
+import type { Shape } from "./look";
 const R = constants.regions;
 export type P = [number, number];
 
 export const KRESKI: Record<Shape["kreska"], { kat: number; dlugosc: number; grubosc: number }> = {
-  delikatna: { kat: 20, dlugosc: 0.055, grubosc: 0.011 },
-  klasyczna: { kat: 27, dlugosc: 0.115, grubosc: 0.019 },
-  kocia: { kat: 34, dlugosc: 0.175, grubosc: 0.027 },
+  delikatna: { kat: 20, dlugosc: 0.055, grubosc: 0.009 },
+  klasyczna: { kat: 27, dlugosc: 0.1, grubosc: 0.0145 },
+  kocia: { kat: 34, dlugosc: 0.155, grubosc: 0.02 },
 };
 
 export interface OkoGeo { luk: P[]; wew: P; zew: P; os: P; gora: P; dl: number }
@@ -40,69 +35,19 @@ export function gladko(c: CanvasRenderingContext2D | Path2D, pts: P[], start = t
   }
   const z = pts[pts.length - 1]; c.lineTo(z[0], z[1]);
 }
-/** Zamkniety obrys kreski na jednym oku. */
-export function obrysKreski(o: OkoGeo, iod: number, styl: Shape["kreska"]): Path2D {
-  const k = KRESKI[styl], g = iod * k.grubosc, n = o.luk.length - 1, koniec = koniecKreski(o, iod, styl);
-  const wierzch: P[] = o.luk.map((q, i) => {
-    const t = i / n, w = g * (0.18 + 0.82 * Math.pow(t, 1.25));
-    return [q[0] + o.gora[0] * w, q[1] + o.gora[1] * w];
-  });
-  const s = new Path2D();
-  gladko(s, o.luk);
-  // dol skrzydelka przedluza dolna powieke, gora schodzi lagodnie do srodka powieki
-  s.quadraticCurveTo(o.zew[0] + (koniec[0] - o.zew[0]) * 0.55 + o.os[0] * g * 0.5, o.zew[1] + (koniec[1] - o.zew[1]) * 0.42 + o.os[1] * g * 0.5, koniec[0], koniec[1]);
-  const m = Math.max(2, Math.round(n * (styl === "delikatna" ? 0.88 : styl === "klasyczna" ? 0.8 : 0.7))), w = wierzch[m], wp = wierzch[m - 1];
-  const styczna: P = [w[0] - wp[0], w[1] - wp[1]], st = Math.hypot(styczna[0], styczna[1]) || 1, d = Math.hypot(koniec[0] - w[0], koniec[1] - w[1]) * 0.42;
-  s.quadraticCurveTo(w[0] + (styczna[0] / st) * d, w[1] + (styczna[1] / st) * d, w[0], w[1]);
-  gladko(s, wierzch.slice(0, m + 1).reverse(), false);
-  s.closePath();
-  return s;
+/** Zamkniety obrys kreski na jednym oku: linia rzes, skrzydelko, z powrotem gora. Zawsze dokladnie `ile` punktow. */
+export function obrysKreskiPkt(o: OkoGeo, iod: number, styl: Shape["kreska"], ile = 64): P[] {
+  const k = KRESKI[styl], g = iod * k.grubosc, n = o.luk.length - 1, kon = koniecKreski(o, iod, styl);
+  const wierzch: P[] = o.luk.map((q, i) => { const t = i / n, w = g * (0.14 + 0.86 * Math.pow(t, 1.35)); return [q[0] + o.gora[0] * w, q[1] + o.gora[1] * w]; });
+  const kw = (a: P, b: P, c: P, m: number): P[] => Array.from({ length: m }, (_, i) => { const t = (i + 1) / m, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; });
+  const co = <T,>(l: T[], m: number) => Array.from({ length: m }, (_, i) => l[Math.round((i * (l.length - 1)) / (m - 1))]);
+  const bok = 10, nDol = Math.floor((ile - 2 * bok) / 2), nGora = ile - 2 * bok - nDol;
+  const dolem = kw(o.zew, [o.zew[0] + (kon[0] - o.zew[0]) * 0.55 + o.os[0] * g * 0.4, o.zew[1] + (kon[1] - o.zew[1]) * 0.42 + o.os[1] * g * 0.4], kon, bok);
+  const m = Math.max(2, Math.round(n * (styl === "delikatna" ? 0.93 : styl === "klasyczna" ? 0.88 : 0.84))), w = wierzch[m], wp = wierzch[m - 1], sx = w[0] - wp[0], sy = w[1] - wp[1], st = Math.hypot(sx, sy) || 1, d = Math.hypot(kon[0] - w[0], kon[1] - w[1]) * 0.52;
+  const gora = kw(kon, [w[0] + (sx / st) * d, w[1] + (sy / st) * d], w, bok);
+  // pierwsze milimetry od nosa zostaja bez kreski, dalej linia rosnie od zera
+  return [...co(o.luk.slice(2), nDol), ...dolem, ...gora, ...co(wierzch.slice(2, m).reverse(), nGora)];
 }
-
-const DLUGI_BOK = 1100;
-export function rysujFine(plotno: HTMLCanvasElement, pts: ArrayLike<number>, szer: number, wys: number, look: LookConfig) {
-  const sk = Math.min(1, DLUGI_BOK / Math.max(szer, wys));
-  const w = Math.round(szer * sk), h = Math.round(wys * sk);
-  if (plotno.width !== w || plotno.height !== h) { plotno.width = w; plotno.height = h; }
-  const c = plotno.getContext("2d", { alpha: false })!;
-  c.globalCompositeOperation = "source-over"; c.fillStyle = "#000"; c.fillRect(0, 0, w, h);
-  c.globalCompositeOperation = "lighter"; c.lineCap = "round"; c.lineJoin = "round";
-  const pkt = (i: number): P => [pts[i * 2] * sk, pts[i * 2 + 1] * sk];
-  const a = pkt(33), b = pkt(263), iod = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  for (const prawe of [true, false]) {
-    const o = oko(pkt, prawe);
-    if (look.eyeliner.intensity > 0) {
-      const s = obrysKreski(o, iod, look.shape.kreska);
-      c.fillStyle = "rgba(255,0,0,.93)"; c.fill(s);
-      c.strokeStyle = "rgba(255,0,0,.28)"; c.lineWidth = Math.max(0.6, iod * 0.004); c.stroke(s);
-    }
-    if (look.lashes.intensity > 0) {
-      // rzesy wychodza z linii powieki i wywijaja sie ku skroni
-      const n = 22;
-      for (let i = 0; i < n; i++) {
-        const t = 0.1 + (0.9 * i) / (n - 1), f = t * (o.luk.length - 1), k = Math.min(o.luk.length - 2, Math.floor(f)), r = f - k;
-        const q: P = [o.luk[k][0] + (o.luk[k + 1][0] - o.luk[k][0]) * r, o.luk[k][1] + (o.luk[k + 1][1] - o.luk[k][1]) * r];
-        const drg = Math.sin(i * 7.13) * 0.5 + Math.sin(i * 3.7) * 0.5;
-        const L = iod * (0.035 + 0.045 * Math.pow(t, 1.4)) * (1 + drg * 0.24);
-        const bok = -0.32 + 1.15 * t + drg * 0.16;
-        const k1: P = [q[0] + (o.os[0] * bok * 0.75 + o.gora[0] * 0.25) * L, q[1] + (o.os[1] * bok * 0.75 + o.gora[1] * 0.25) * L];
-        const k2: P = [q[0] + (o.os[0] * bok * 0.95 + o.gora[0] * 0.95) * L, q[1] + (o.os[1] * bok * 0.95 + o.gora[1] * 0.95) * L];
-        const gr = Math.max(0.7, iod * 0.0052);
-        c.fillStyle = "rgba(0,0,255,.8)"; c.beginPath();
-        c.moveTo(q[0] - o.os[0] * gr, q[1] - o.os[1] * gr);
-        c.quadraticCurveTo(k1[0], k1[1], k2[0], k2[1]);
-        c.quadraticCurveTo(k1[0] + o.os[0] * gr, k1[1] + o.os[1] * gr, q[0] + o.os[0] * gr, q[1] + o.os[1] * gr);
-        c.fill();
-      }
-    }
-  }
-  if (look.lipliner.intensity > 0) {
-    const ob = R.LIPS_OUTER.map(pkt);
-    c.beginPath(); gladko(c, [...ob, ob[0], ob[1]]);
-    // kredka lezy na brzegu ust od srodka, na zewnatrz wychodzi tylko wlos
-    c.strokeStyle = "rgba(0,255,0,.3)"; c.lineWidth = iod * 0.011; c.stroke();
-    c.save(); c.clip();
-    c.strokeStyle = "rgba(0,255,0,.34)"; c.lineWidth = iod * 0.06; c.stroke();
-    c.strokeStyle = "rgba(0,255,0,.55)"; c.lineWidth = iod * 0.03; c.stroke(); c.restore();
-  }
+export function obrysKreski(o: OkoGeo, iod: number, styl: Shape["kreska"]): Path2D {
+  const s = new Path2D(); obrysKreskiPkt(o, iod, styl, 90).forEach((q, i) => (i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1]))); s.closePath(); return s;
 }

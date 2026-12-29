@@ -25,4 +25,4 @@ W repozytorium nie ma haseł, kluczy, zdjęć ani listów. Wszystko to jest wył
 
 ## Licencje
 
-Silnik lustra powstał na bazie projektu Carmine (Safdar Hussain, MIT, treść w `LICENSE-CARMINE`). Rozpoznawanie twarzy: MediaPipe (Google, Apache 2.0). Zdjęcie modelki: Andrea Piacquadio, Pexels. Kroje pisma: Bodoni Moda i Hanken Grotesk (OFL).
+Pierwsza wersja silnika lustra powstała na bazie projektu Carmine (Safdar Hussain, MIT, treść w `LICENSE-CARMINE`). Rozpoznawanie twarzy: MediaPipe (Google, Apache 2.0). Zdjęcie modelki: Andrea Piacquadio, Pexels. Kroje pisma: Bodoni Moda i Hanken Grotesk (OFL).

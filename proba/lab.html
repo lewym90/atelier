@@ -1,0 +1,12 @@
+<!doctype html><base href="/"><body style="margin:0;background:#222"><script type="module">
+import {LOOKI} from "/src/dane/looki.ts"; import {pomaluj} from "/src/lib/malarz.ts"; import {twarzNaZdjeciu,naPlotno} from "/src/lib/twarz.ts";
+const q=new URLSearchParams(location.search), foto=q.get("f")||"modelka", ids=(q.get("l")||"wesele").split(","), kadr=q.get("k")||"twarz", W=+(q.get("w")||900);
+const i=new Image(); i.src="/proba/twarze/"+foto+".jpg"; await i.decode(); const c=naPlotno(i,i.naturalWidth,i.naturalHeight,1600), p=await twarzNaZdjeciu(c);
+if(!p){document.body.textContent="brak twarzy";document.title="gotowe";throw 0}
+window.pts=p; const P=(n)=>[p[n*2],p[n*2+1]], iod=Math.hypot(P(33)[0]-P(263)[0],P(33)[1]-P(263)[1]);
+const S={twarz:[(P(234)[0]+P(454)[0])/2,(P(10)[1]+P(152)[1])/2,2.1,2.3],usta:[P(13)[0],P(13)[1],1.25,.75],oko:[(P(33)[0]+P(133)[0])/2,(P(159)[1]+P(52)[1])/2,.9,.62],oko2:[(P(263)[0]+P(362)[0])/2,(P(386)[1]+P(282)[1])/2,.9,.62],oczy:[P(168)[0],(P(159)[1]+P(52)[1])/2,1.7,.75]}[kadr];
+const w=S[2]*iod,h=S[3]*iod; document.body.style.cssText+=";display:flex;flex-wrap:wrap;gap:6px";
+for(const id of ids){const l=LOOKI.find(x=>x.id===id); const t0=performance.now(); const k=id==="0"?c:pomaluj(c,p,l.look,1600); console.log(id,Math.round(performance.now()-t0)+" ms");
+ const d=document.createElement("canvas"); d.width=W;d.height=Math.round(W*h/w); const x=d.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(k,S[0]-w/2,S[1]-h/2,w,h,0,0,d.width,d.height); document.body.append(d)}
+document.title="gotowe";
+</script>

@@ -6,7 +6,7 @@
 import { hexToRgb, labToRgb, rgbToLab, type Lab } from "../engine/color";
 import { oko, koniecKreski, type P } from "../engine/fine";
 import { pusty, type LookConfig } from "../engine/look";
-import type { Shape } from "../engine/masks";
+import type { Shape } from "../engine/look";
 import constants from "../gen/constants.json";
 import { poza } from "./twarz";
 const R = constants.regions;
@@ -105,7 +105,7 @@ export function odczytajMakijaz(c: HTMLCanvasElement, pts: ArrayLike<number>): O
     if (traf === 2) styl = s;
   }
   if (styl) { l.shape.kreska = styl; const k = mediana(ciemne); l.eyeliner = { color: labNaHex([Math.min(k[0], 26), k[1], k[2]]), intensity: 0.92, finish: "satin" }; zn.push("eyeliner"); }
-  l.lashes.intensity = 0.8; zn.push("lashes");
+  l.base.intensity = 0.45; l.lashes.intensity = 0.8; zn.push("lashes");
   // policzki
   const pol = mediana([...o.kolo(q(50), z.iod * 0.06), ...o.kolo(q(280), z.iod * 0.06)]), wys = mediana([...o.kolo(q(117), z.iod * 0.04), ...o.kolo(q(346), z.iod * 0.04)]);
   const odn = mediana([...o.kolo(q(210), z.iod * 0.04), ...o.kolo(q(430), z.iod * 0.04), ...o.kolo(q(151), z.iod * 0.05)]);
