@@ -20,3 +20,11 @@ Notatka dla następnej sesji.
 ## Czego nie sprawdzono poza symulatorem
 - prawdziwy iPhone (płynność lustra, zapis filmu do Zdjęć, powiadomienia)
 - prawdziwe odpowiedzi Gemini i pobieranie z Instagrama na prawdziwym serwerze
+
+## Ochrona pozostałych aplikacji na serwerze (29.12.2026)
+- `install.sh` przed instalacją zapisuje stan usług i wszystkich tras z `/etc/caddy/conf.d`, po niej porównuje. Gdy coś, co działało, przestanie, sam wyłącza Atelier i zdejmuje jego trasę (kod wyjścia 3).
+- Zatrzymuje się bez zmian, gdy: konfiguracja Caddy ma błąd już wcześniej, trasa lub nazwy są zajęte, wolne jest mniej niż 700 MB pamięci albo 4 GB dysku.
+- Usługa ma limity pamięci i procesora oraz `OOMScoreAdjust=800`: przy braku pamięci system zamyka ją jako pierwszą.
+- `atelier wylacz` wyłącza wszystko poza danymi.
+- Wspólne z innymi aplikacjami zostają: środki i limity klucza Gemini z Trendo oraz adres IP serwera.
+- Sprawdzone na próbie z prawdziwym Caddy i udawanym systemd, nie na prawdziwym serwerze.

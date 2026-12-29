@@ -2,6 +2,7 @@
 # Instaluje (albo aktualizuje) serwer Atelier obok istniejących aplikacji.
 # Dodaje tylko: /opt/atelier, /var/lib/atelier, /etc/atelier.env, użytkownika i usługę atelier, zegar atelier-narzedzia,
 # polecenie atelier oraz własną trasę /etc/caddy/conf.d/atelier.caddy. Niczego innego nie zmienia.
+# Przed instalacją zapisuje stan pozostałych aplikacji, po niej porównuje. Gdy coś przestanie działać, sam wyłącza Atelier.
 # Klucz AI bierze z Trendo (/root/.trendo-gemini). Nie wyświetla go i nie wysyła nigdzie poza Google.
 # Uruchomienie (jako root): curl -fsSL https://raw.githubusercontent.com/lewym90/atelier/main/serwer/install.sh | bash
 set -euo pipefail
@@ -40,6 +41,30 @@ pobierz_sprawdz() {
   mv "$T/plik" "$CEL"; rm -rf "$T"
 }
 
+# --- ochrona pozostałych aplikacji: stan przed instalacją i po niej ---
+zly_kod() { case "$1" in 000|502|503|504) return 0 ;; *) return 1 ;; esac; }
+adresy() { # wszystkie trasy z conf.d (poza Atelier) i znane adresy
+  { cat /etc/caddy/Caddyfile /etc/caddy/conf.d/*.caddy 2>/dev/null | grep -oE '^[[:space:]]*(handle_path|handle|route)[[:space:]]+/[A-Za-z0-9_/.-]+' \
+      | awk '{print $2}' | sed 's:/*$:/:' | grep -v '^/atelier-api/' | sed "s#^#https://$HOST#" || true
+    printf '%s\n' "https://$HOST/" "https://planer.$HOST/" "https://dom.$HOST/"; } | sort -u
+}
+kod_adresu() { local k; k=$(curl -s -o /dev/null -w '%{http_code}' --max-time 12 "$1" 2>/dev/null) || true; echo "${k:-000}"; }
+uslugi() { # stale działające usługi; bez jednorazowych zadań z zegarów
+  local u; systemctl list-units --type=service --state=running --no-legend --plain 2>/dev/null | awk '{print $1}' | grep -vE '^(atelier|user@|getty|serial-getty|session-|apt-|unattended|packagekit|fwupd)' \
+    | while read -r u; do [ "$(systemctl show -p UnitFileState --value "$u" 2>/dev/null </dev/null)" = enabled ] && echo "$u"; done || true
+}
+zapisz_stan() { local a; uslugi > "$STAN/uslugi"; adresy | while read -r a; do echo "$(kod_adresu "$a") $a"; done > "$STAN/adresy"; }
+co_padlo() { # wypisuje tylko to, co działało przed instalacją, a teraz nie działa
+  local u k a n
+  while read -r u; do systemctl is-active --quiet "$u" </dev/null || echo "usługa $u"; done < "$STAN/uslugi"
+  while read -r k a; do zly_kod "$k" && continue; n=$(kod_adresu "$a"); if zly_kod "$n"; then echo "$a (było $k, jest $n)"; fi; done < "$STAN/adresy"
+}
+wycofaj() { # wyłącza Atelier i zdejmuje trasę; dane i hasło zostają
+  rm -f /etc/caddy/conf.d/atelier.caddy
+  systemctl reload caddy 2>/dev/null || true
+  systemctl disable --now atelier atelier-narzedzia.timer >/dev/null 2>&1 || true
+}
+
 main() {
 [ "$(id -u)" -eq 0 ] || { echo "Uruchom jako root (sudo)."; exit 1; }
 command -v caddy >/dev/null || { echo "STOP: ten skrypt wymaga działającego Caddy."; exit 2; }
@@ -49,7 +74,21 @@ IP=$(curl -4fsS https://api.ipify.org)
 HOST="${IP//./-}.sslip.io"
 WOLNE=$(df --output=avail -B1 / | tail -1)
 [ "$WOLNE" -gt $((4 * 1024 * 1024 * 1024)) ] || { echo "STOP: na dysku jest mniej niż 4 GB wolnego. Nic nie zmieniam."; exit 2; }
-mkdir -p "$DIR/bin" "$DANE"
+# nazwy muszą być wolne albo nasze
+if [ ! -f "$ENVF" ]; then
+  for X in "$DIR" "$DANE" /usr/local/bin/atelier /etc/systemd/system/atelier.service /etc/caddy/conf.d/atelier.caddy; do
+    if [ -e "$X" ] && ! grep -qs instalator-atelier "$DIR/.znak" && [ ! -x "$DIR/bin/yt-dlp" ]; then echo "STOP: $X już istnieje i nie pochodzi z tego instalatora. Nic nie zmieniam."; exit 2; fi
+  done
+fi
+if grep -ls 'atelier-api' "$CF" /etc/caddy/conf.d/*.caddy 2>/dev/null | grep -qv '/conf.d/atelier.caddy$'; then echo "STOP: trasa /atelier-api jest już zajęta. Nic nie zmieniam."; exit 2; fi
+caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 || { echo "STOP: obecna konfiguracja Caddy ma błąd jeszcze przed instalacją. Nic nie zmieniam."; exit 2; }
+RAM=$(awk '/^MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+if [ "$RAM" -lt 700 ] && ! systemctl is-active --quiet atelier; then echo "STOP: wolne jest tylko $RAM MB pamięci, a Atelier potrzebuje zapasu 700 MB. Nic nie zmieniam."; exit 2; fi
+STAN=$(mktemp -d); trap 'rm -rf "$STAN"' EXIT
+echo "Zapisuję stan Twoich aplikacji przed instalacją..."
+zapisz_stan
+echo "Zapisane: usługi $(wc -l < "$STAN/uslugi"), adresy $(wc -l < "$STAN/adresy")."
+mkdir -p "$DIR/bin" "$DANE"; echo instalator-atelier > "$DIR/.znak"
 
 # --- port: raz wybrany zostaje w /etc/atelier.env ---
 if [ -f "$ENVF" ] && grep -q '^PORT=' "$ENVF"; then PORT=$(grep '^PORT=' "$ENVF" | cut -d= -f2)
@@ -69,13 +108,13 @@ command -v unzip >/dev/null || BRAK+=(unzip)
 if [ ${#BRAK[@]} -gt 0 ]; then
   echo "Doinstalowuję: ${BRAK[*]} (inne aplikacje nic nie tracą)..."
   apt-get update -qq >/dev/null 2>&1 || true
-  timeout 900 apt-get install -y -qq --no-install-recommends "${BRAK[@]}" >/dev/null 2>&1 || { echo "STOP: nie udało się zainstalować: ${BRAK[*]}"; exit 2; }
+  timeout 900 apt-get install -y -qq --no-install-recommends --no-remove "${BRAK[@]}" >/dev/null 2>&1 || { echo "STOP: nie udało się zainstalować: ${BRAK[*]}"; exit 2; }
 fi
 
 # --- własny Node 24 (nie dotyka systemowego ani innych aplikacji) ---
 NODE="$DIR/node/bin/node"
 if [ ! -x "$NODE" ] && [ -x /opt/wir/node/bin/node ] && [ "$(/opt/wir/node/bin/node -p 'process.versions.node.split(".")[0]')" -ge 24 ]; then
-  cp -al /opt/wir/node "$DIR/node" 2>/dev/null || cp -r /opt/wir/node "$DIR/node"
+  cp -r /opt/wir/node "$DIR/node"
 fi
 if [ ! -x "$NODE" ] || [ "$("$NODE" -p 'process.versions.node.split(".")[0]')" -lt 24 ]; then
   echo "Pobieram Node.js 24 (tylko dla Atelier)..."
@@ -100,7 +139,7 @@ else rm -f "$DIR/bin/yt-dlp.nowy"; [ -x "$DIR/bin/yt-dlp" ] || { echo "STOP: yt-
 echo "yt-dlp: $("$DIR/bin/yt-dlp" --version)"
 
 # --- deno (YouTube wymaga go do odszyfrowania filmów) ---
-[ ! -x "$DIR/bin/deno" ] && [ -x /opt/wir/bin/deno ] && { cp -l /opt/wir/bin/deno "$DIR/bin/deno" 2>/dev/null || cp /opt/wir/bin/deno "$DIR/bin/deno"; }
+[ ! -x "$DIR/bin/deno" ] && [ -x /opt/wir/bin/deno ] && cp /opt/wir/bin/deno "$DIR/bin/deno"
 if [ ! -x "$DIR/bin/deno" ] || [ "${ATELIER_NOWE_DENO:-0}" = 1 ]; then
   echo "Pobieram deno (potrzebny do YouTube)..."
   TMPD=$(mktemp -d)
@@ -152,6 +191,10 @@ ReadWritePaths=$DANE
 ProtectHome=true
 PrivateTmp=true
 MemoryMax=900M
+MemorySwapMax=300M
+OOMScoreAdjust=800
+TasksMax=300
+CPUQuota=$(( $(nproc) > 1 ? ($(nproc) - 1) * 100 : 60 ))%
 Nice=10
 CPUWeight=40
 IOWeight=40
@@ -208,6 +251,7 @@ case "\${1:-pomoc}" in
     T=\$(mktemp); cat > "\$T"
     grep -qE '^(# Netscape|[^#].*\s(TRUE|FALSE)\s)' "\$T" || { rm -f "\$T"; echo "To nie wygląda na plik cookies.txt. Nic nie zmieniam."; exit 1; }
     install -o atelier -g atelier -m 600 "\$T" \$DANE/ciasteczka.txt; rm -f "\$T"; echo "Ciasteczka zapisane." ;;
+  wylacz) systemctl disable --now atelier atelier-narzedzia.timer >/dev/null 2>&1 || true; rm -f /etc/caddy/conf.d/atelier.caddy; systemctl reload caddy; echo "Atelier wyłączone. Dane zostały. Powrót: ta sama linia instalacji." ;;
   aktualizuj) curl -fsSL https://raw.githubusercontent.com/lewym90/atelier/main/serwer/install.sh | bash ;;
   dziennik) journalctl -u atelier -n "\${2:-40}" --no-pager ;;
   *) cat <<'POMOC'
@@ -219,6 +263,7 @@ atelier limit 6           – miesięczny limit na AI w dolarach
 atelier klucz             – ponowne wczytanie klucza AI z Trendo
 atelier ciasteczka        – wklej cookies.txt, gdy Instagram blokuje
 atelier aktualizuj        – nowa wersja z GitHuba
+atelier wylacz            – wyłączenie Atelier, dane zostają
 atelier dziennik [n]      – ostatnie wpisy dziennika
 POMOC
   ;;
@@ -243,6 +288,20 @@ if ! systemctl reload caddy; then
 fi
 
 sleep 3
+echo; echo "Porównuję Twoje aplikacje ze stanem sprzed instalacji..."
+PADLO=""
+for _ in 1 2 3 4; do PADLO=$(co_padlo); [ -z "$PADLO" ] && break; sleep 8; done
+if [ -n "$PADLO" ]; then
+  wycofaj; sleep 5
+  echo "STOP: po instalacji przestało odpowiadać:"; sed 's/^/  /' <<<"$PADLO"
+  echo "Wyłączyłem Atelier i zdjąłem jego trasę."
+  PADLO=$(co_padlo)
+  if [ -z "$PADLO" ]; then echo "Wszystko znowu działa jak przed instalacją."; else echo "Nadal nie odpowiada (wklej mi to):"; sed 's/^/  /' <<<"$PADLO"; fi
+  exit 3
+fi
+echo "Bez zmian: wszystko, co działało przed instalacją, działa nadal."
+while read -r K A; do zly_kod "$K" && echo "  (nie odpowiadało już wcześniej: $A)"; done < "$STAN/adresy" || true
+
 echo
 if curl -fsS --max-time 20 "https://$HOST/atelier-api/zdrowie" -o /tmp/atelier-zdrowie.json; then
   echo "Status: OK  $(cat /tmp/atelier-zdrowie.json)"
@@ -258,11 +317,6 @@ else
   echo "Status: BŁĄD, https://$HOST/atelier-api/zdrowie nie odpowiada."
   journalctl -u atelier -n 15 --no-pager
 fi
-echo; echo "Twoje pozostałe aplikacje:"
-for u in "https://$HOST/lacznik-api/zdrowie" "https://$HOST/goniec-api/zdrowie" "https://$HOST/sygnal-api/zdrowie" "https://$HOST/midgard-api/zdrowie" \
-         "https://$HOST/smart-home-push/health" "https://planer.$HOST/" "https://dom.$HOST/" "https://$HOST/nav-tts/" "https://$HOST/trendo-api/zdrowie" "https://$HOST/wir-api/zdrowie"; do
-  echo "  $(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$u")  $u"
-done
 echo; echo "Wolne miejsce na dysku: $(df -h --output=avail / | tail -1 | tr -d ' ')"
 echo "Aplikacja: https://lewym90.github.io/atelier/"
 echo; echo "ATELIER GOTOWE"
