@@ -1,6 +1,6 @@
 # Atelier
 
-Osobista pracownia makijażu w telefonie: lustro z makijażem na żywo, prześwietlanie rolek, zamienniki poparte testami, kosmetyczka, nauka, plan na ważny dzień oraz studio rolek. Do użytku prywatnego.
+Osobista pracownia makijażu w telefonie: lustro z makijażem na żywo, prześwietlanie rolek, zamienniki poparte testami, porównywanie cen w sklepach, kosmetyczka, nauka, plan na ważny dzień oraz studio rolek. Do użytku prywatnego.
 
 ## Co gdzie jest
 

@@ -14,13 +14,16 @@ export interface Rolka { stan: "czeka" | "gotowe" | "blad"; zadanie?: string; bl
 export type Werdykt = "potwierdzony" | "obiecujacy" | "popularny" | "odradzany";
 export interface Kandydat { nazwa: string; marka?: string | null; rodzaj: Rodzaj; zgodne: string[]; rozne: string[]; werdykt: Werdykt; testy_za: number; testy_przeciw: number; glosy: number; reklamy: number; dowody: (Zrodlo & { autor?: string | null; typ: string; ocena: string; cytat?: string })[] }
 export interface Sledztwo { szukano: string; kandydaci: Kandydat[]; przejrzane: number; odrzucone?: number; data: string; dodano: number; startowe?: boolean }
-export interface Zakup { nazwa: string; marka?: string; rodzaj: Rodzaj; powod?: string; kupione?: boolean; cena?: number; dodano: number }
+export interface Zakup { nazwa: string; marka?: string; rodzaj: Rodzaj; powod?: string; kupione?: boolean; cena?: number; sklep?: string; link?: string; dodano: number }
+export interface Oferta { sklep: string; znany: boolean; targowisko: boolean; porownywarka: boolean; domena: string; url: string; nazwa: string; cena: number; od: boolean; sprzedawca: string | null; dostawa: number | null; pojemnosc: { ile: number; jedn: string } | null; podejrzana: boolean }
+/** Klucz rekordu to znormalizowana nazwa. Serwer sam odswieza rekordy z pilnuj: true. */
+export interface Ceny { szukano: string; ean?: string; oferty: Oferta[]; bez_ceny: { sklep: string; url: string }[]; przejrzane: number; data: string; czas: number; pilnuj?: boolean; prog?: number; adresy?: string[]; dodano: number }
 export interface WlasnyLook { nazwa: string; look: LookConfig; dodano: number; zrodlo?: string; notatka?: string }
 export interface Ujecie { sekundy: number; obraz: string; tekst: string; klip?: string; trwa?: number }
 export interface Projekt { temat: string; format: string; haki: string[]; hak?: number; ujecia: Ujecie[]; opis?: string; hashtagi?: string[]; okladka?: string; napisy?: { od: number; do: number; tekst: string }[]; termin?: string; stan: "pomysl" | "nagrywanie" | "gotowe" | "opublikowane"; reklama?: string; wyniki?: { wyswietlenia?: number; zapisy?: number; komentarze?: number }; dodano: number }
 export interface Proba { kiedy: number; etap: "start" | "4h" | "8h" | "swiatlo"; swiatlo?: "dzien" | "sala" | "flesz"; grupa: string; plik: string; slad?: { usta: number; policzki: number; blyszczenie: number }; notatka?: string }
 export interface Umiejetnosc { zrobione?: number; ile: number }
-export const produkty = new Tabela<Produkt>("produkty"), rolki = new Tabela<Rolka>("rolki"), sledztwa = new Tabela<Sledztwo>("sledztwa"), zakupy = new Tabela<Zakup>("zakupy"), looki = new Tabela<WlasnyLook>("looki"), projekty = new Tabela<Projekt>("projekty"), proby = new Tabela<Proba>("proby"), nauka = new Tabela<Umiejetnosc>("nauka"), plan = new Tabela<{ zrobione: boolean }>("plan"), wspolne = new Tabela<{ wesele?: string; sukienka?: string; rola?: string; budzet?: number; unikam?: string[] }>("wspolne");
+export const produkty = new Tabela<Produkt>("produkty"), rolki = new Tabela<Rolka>("rolki"), sledztwa = new Tabela<Sledztwo>("sledztwa"), zakupy = new Tabela<Zakup>("zakupy"), ceny = new Tabela<Ceny>("ceny"), looki = new Tabela<WlasnyLook>("looki"), projekty = new Tabela<Projekt>("projekty"), proby = new Tabela<Proba>("proby"), nauka = new Tabela<Umiejetnosc>("nauka"), plan = new Tabela<{ zrobione: boolean }>("plan"), wspolne = new Tabela<{ wesele?: string; sukienka?: string; rola?: string; budzet?: number; unikam?: string[] }>("wspolne");
 export const dzien = () => wspolne.dane.value.dzien ?? {};
 export const ustawDzien = (c: Partial<ReturnType<typeof dzien>>) => wspolne.zapisz("dzien", { ...dzien(), ...c });
 /** Ustawienia tylko tego urzadzenia. */

@@ -19,12 +19,13 @@ import { start } from "./lib/api";
 import { wczytaj } from "./lib/magazyn";
 import { komunikat, powiedz, ust } from "./lib/stan";
 import { Guzik, idz, trasa } from "./ui";
+import { CenyE } from "./ekrany/Ceny";
 const MENU = [["/", "dzis", "Dziś"], ["/rolki", "rolki", "Rolki"], ["/lustro", "lustro", "Lustro"], ["/kosmetyki", "kosmetyki", "Kosmetyki"], ["/studio", "studio", "Studio"]] as const;
 function Trasa() {
   const [s, q] = trasa.value.split("?"), [, a = "", b = ""] = s.split("/"), p = new URLSearchParams(q);
   switch (a) {
     case "": return <Dzis />; case "rolki": return b ? <RolkaE key={b} id={b} /> : <Rolki />; case "lustro": return <Lustro key={b} start={b} />; case "kosmetyki": return b ? <Kosmetyk key={b} id={b} /> : <Kosmetyki />; case "studio": return b ? <ProjektE key={b} id={b} /> : <Studio />; case "przejscie": return <Przejscie />;
-    case "sledztwo": return <SledztwoE key={q} q={p.get("q") ?? undefined} r={p.get("r") ?? undefined} />; case "trendy": return <Trendy />; case "wielki-dzien": return <WielkiDzien />; case "nauka": return b ? <Lekcja key={b} id={b} /> : <Nauka />; case "makijaze": return <Makijaze />; case "makijaz": return <Makijaz key={b} id={b} />; case "zakupy": return <Zakupy />; case "rozmowa": return <Rozmowa />; case "listy": return <Listy />; case "kulisy": return <Kulisy />; case "ustawienia": return <Ustawienia />; default: return <Dzis />;
+    case "sledztwo": return <SledztwoE key={q} q={p.get("q") ?? undefined} r={p.get("r") ?? undefined} />; case "trendy": return <Trendy />; case "wielki-dzien": return <WielkiDzien />; case "nauka": return b ? <Lekcja key={b} id={b} /> : <Nauka />; case "makijaze": return <Makijaze />; case "makijaz": return <Makijaz key={b} id={b} />; case "zakupy": return <Zakupy />; case "ceny": return <CenyE key={q} q={p.get("q") ?? undefined} e={p.get("e") ?? undefined} r={p.get("r") ?? undefined} />; case "rozmowa": return <Rozmowa />; case "listy": return <Listy />; case "kulisy": return <Kulisy />; case "ustawienia": return <Ustawienia />; default: return <Dzis />;
   }
 }
 function App() {

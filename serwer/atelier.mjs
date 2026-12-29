@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { norm, cytatPrawdziwy, domena, werdykt, htmlNaTekst, okna, vttNaTekst, koszt, przesiejTrendy, polacz } from './narzedzia.mjs';
+import { ofertyZHtml, pasuje, mocneSlowa, ulozOferty, sklepZ, zl, norm, cytatPrawdziwy, domena, werdykt, htmlNaTekst, okna, vttNaTekst, koszt, przesiejTrendy, polacz } from './narzedzia.mjs';
 
-export const WERSJA = '1.0.0';
+export const WERSJA = '1.1.0';
 const E = process.env, PORT = Number(E.PORT || 19020), DANE = E.ATELIER_DANE || './dane';
 const YTDLP = E.ATELIER_YTDLP || 'yt-dlp', FFMPEG = E.ATELIER_FFMPEG || 'ffmpeg', FFPROBE = E.ATELIER_FFPROBE || 'ffprobe';
 const ORIGINS = (E.ATELIER_ORIGINS || 'https://lewym90.github.io,http://localhost:5199,http://localhost:4199').split(',');
@@ -314,6 +314,31 @@ async function zbierz(pytania, etap, maks = 12) {
   for (let i = 0; i < lista.length && out.length < maks; i += 4) for (const z of await Promise.all(lista.slice(i, i + 4).map((x) => zrodlo(x).catch(() => null)))) if (z && !byly.has(z.url)) { byly.add(z.url); out.push(z); }
   return out.slice(0, maks);
 }
+/** Wchodzi na strony sklepow i czyta z nich ceny. Gdy sklep nie wpuszcza, nie obchodzimy tego: zostaje sam link. */
+async function odczytajCeny(adresy, q) {
+  const ok = [], bez = new Map(), byly = new Set(); let przejrzane = 0;
+  for (let i = 0; i < adresy.length; i += 5) await Promise.all(adresy.slice(i, i + 5).map(async (a) => {
+    const p = await pobierz(a, 3e6).catch(() => null); if (!p || byly.has(p.url)) return; byly.add(p.url); const d = domena(p.url), s = sklepZ(d); if (s.uzywane) return; if (p.tekst) przejrzane++;
+    const o = p.tekst ? ofertyZHtml(p.tekst, p.url) : [], t = o.filter((x) => pasuje(q, x));
+    for (const x of t.filter((x) => x.dostepny)) ok.push({ sklep: s.nazwa, znany: s.znany, targowisko: s.targowisko, porownywarka: s.porownywarka, domena: d, url: x.url, nazwa: x.nazwa, cena: x.cena, od: x.od, sprzedawca: x.sprzedawca && norm(x.sprzedawca) !== norm(s.nazwa) ? x.sprzedawca : null, dostawa: x.dostawa });
+    if (!o.length && s.znany && new URL(p.url).pathname.length > 3 && !bez.has(d)) bez.set(d, { sklep: s.nazwa, url: p.url });
+  }));
+  const oferty = ulozOferty(ok).slice(0, 14); for (const o of oferty) bez.delete(o.domena);
+  return { oferty, bez_ceny: [...bez.values()].slice(0, 8), przejrzane };
+}
+/** Raz dziennie zaglada na te same strony. Bez AI, wiec nic nie kosztuje. */
+export async function pilnujCen() {
+  for (const r of db.prepare("SELECT * FROM rekordy WHERE tab = 'ceny' AND wartosc IS NOT NULL").all()) {
+    const c = JSON.parse(r.wartosc); if (!c.pilnuj || !c.oferty?.length) continue;
+    const n = await odczytajCeny([...new Set(c.adresy || c.oferty.map((o) => o.url))].slice(0, 14), { nazwa: c.szukano, ean: c.ean }).catch(() => null); const naj = n?.oferty.find((o) => !o.podejrzana); if (!naj) continue;
+    const by = c.prog ?? c.oferty.find((o) => !o.podejrzana)?.cena, taniej = by && (by - naj.cena >= 5 || naj.cena <= by * 0.95);
+    // sklepy, ktore dzis nie odpowiedzialy, wypadaja z listy: stara cena udawalaby aktualna
+    const nr = Number(ust('nr') || 0) + 1, akt = db.prepare("SELECT zmieniono, wartosc FROM rekordy WHERE tab = 'ceny' AND klucz = ?").get(r.klucz); if (!akt?.wartosc || akt.zmieniono !== r.zmieniono) continue;
+    const adresy = [...new Set([...(c.adresy || c.oferty.map((o) => o.url))])]; ustaw('nr', nr);
+    db.prepare("UPDATE rekordy SET wartosc = ?, zmieniono = ?, nr = ? WHERE tab = 'ceny' AND klucz = ?").run(JSON.stringify({ ...c, oferty: n.oferty, adresy, data: dzis(), czas: teraz(), prog: taniej ? naj.cena : by }), teraz(), nr, r.klucz);
+    if (taniej) await pushWszystkim({ tytul: `Staniało: ${c.szukano}`.slice(0, 80), tresc: `Teraz ${zl(naj.cena)} w sklepie ${naj.sklep}, było ${zl(by)}.`, adres: '#/ceny?q=' + encodeURIComponent(c.szukano) });
+  }
+}
 const pamietaj = (k, v) => db.prepare('INSERT INTO pamiec (klucz, wartosc, czas) VALUES (?, ?, ?) ON CONFLICT(klucz) DO UPDATE SET wartosc = excluded.wartosc, czas = excluded.czas').run(k, JSON.stringify(v), teraz());
 const problem = (t) => pamietaj('problem', { tekst: t, kiedy: new Date().toISOString() });
 const zPamieci = (k, dni) => { const r = db.prepare('SELECT * FROM pamiec WHERE klucz = ?').get(k); return r && teraz() - r.czas < dni * 864e5 ? JSON.parse(r.wartosc) : null; };
@@ -426,6 +451,17 @@ zgodne i rozne: krótko po polsku, co się zgadza i co się różni, tylko jeśl
     kand.sort((x, y) => rz[x.werdykt] - rz[y.werdykt] || y.testy_za - x.testy_za);
     const w = { szukano: co, kandydaci: kand, przejrzane: zr.length, odrzucone, data: dzis() }; if (kand.length) pamietaj(pk, w); return w;
   },
+  async ceny({ nazwa, marka, odcien, ean, swieze }, etap) {
+    const q = { nazwa: String(nazwa || '').slice(0, 140), marka: String(marka || '').slice(0, 60), odcien: String(odcien || '').slice(0, 60), ean: /^\d{8,14}$/.test(ean || '') ? ean : '' }, co = [q.marka && !norm(q.nazwa).includes(norm(q.marka)) ? q.marka : '', q.nazwa, q.odcien].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    if (!mocneSlowa(co).length) throw blad('Podaj markę i nazwę, na przykład „Maybelline Sky High”.', 400);
+    const pk = 'ceny1|' + norm(co) + '|' + q.ean, c = zPamieci(pk, swieze ? 0.02 : 0.25); if (c) return c;
+    etap('Szukam w sklepach');
+    const web = new Map();
+    for (const t of [`Znajdź karty produktu w polskich sklepach internetowych, w których można teraz kupić: "${co}"${q.ean ? ` (EAN ${q.ean})` : ''}. Sprawdź Rossmann, Hebe, Super-Pharm, Notino, Sephora, Douglas, Cocolita, eZebra, Makeup.pl i DOZ. Potrzebuję stron konkretnego produktu, a nie artykułów. Podaj źródła.`, `"${co}" cena sklep online kup najtaniej porównanie cen. Karty produktu w innych polskich drogeriach internetowych, na Allegro oraz w porównywarkach cen. Podaj źródła.`]) { const r = await gemini([{ text: t }], { szukaj: true, modele: GLOWNE }); for (const z of r.zrodla) if (z.uri) web.set(z.uri, z); }
+    etap('Odczytuję ceny');
+    const w = await odczytajCeny([...web.values()].map((z) => z.uri).slice(0, 28), q);
+    const wyn = { szukano: co, ...w, data: dzis(), czas: teraz() }; if (w.oferty.length) pamietaj(pk, wyn); return wyn;
+  },
   async obietnica({ tekst, produkt }, etap) {
     const t = String(tekst || '').slice(0, 300); if (t.length < 6) throw blad('Brak treści do sprawdzenia.', 400);
     const pk = 'obietnica1|' + norm(t + '|' + (produkt || '')), c = zPamieci(pk, 60); if (c) return c;
@@ -511,6 +547,7 @@ async function tik() {
   const g = Number(new Intl.DateTimeFormat('pl', { timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   if (g >= 9) for (const l of db.prepare('SELECT * FROM listy WHERE odblokuj <= ? AND przeczytany IS NULL').all(dzis())) if (ust('list_' + l.id) !== '1' && l.odblokuj === dzis()) { ustaw('list_' + l.id, 1); await pushWszystkim({ tytul: 'Czeka na Ciebie list', tresc: 'Otwórz Atelier.', adres: '#/listy' }); }
   if (g === 5 && KLUCZ && !E.ATELIER_TEST) { const o = zPamieci('trendy', 400); if ((!o || Date.parse(dzis()) - Date.parse(o.data) >= 3 * 864e5) && ust('trendy_proba') !== dzis()) { ustaw('trendy_proba', dzis()); dodaj('trendy', {}); } }
+  if (g === 9 && !E.ATELIER_TEST && ust('ceny_dzien') !== dzis()) { ustaw('ceny_dzien', dzis()); await pilnujCen(); }
   db.prepare("DELETE FROM zadania WHERE utworzone < ? AND stan NOT IN ('kolejka','praca')").run(t - 3 * 864e5);
 }
 setInterval(() => tik().catch((e) => console.error(e)), 30e3).unref();

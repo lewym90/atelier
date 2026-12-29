@@ -4,6 +4,7 @@ import { I } from "../grafika/ikony";
 import { lacze, zadanie } from "../lib/api";
 import { noweId } from "../lib/magazyn";
 import { dataSlownie, odmiana, pelna, powiedz, RODZAJE, sledztwa, zakupy, type Kandydat, type Rodzaj, type Sledztwo, doZakupow, produkty } from "../lib/stan";
+import { doCen } from "./Ceny";
 import { norm } from "../lib/tekst";
 import { Blad, Ekran, Etap, Guzik, idz, SmugaProduktu, Zrodla } from "../ui";
 export const WER = { potwierdzony: ["Potwierdzony", "Co najmniej trzy niezależne osoby porównały oba produkty na sobie."], obiecujacy: ["Obiecujący", "Wygląda dobrze, ale testów jest jeszcze za mało."], popularny: ["Tylko popularny", "Ktoś go poleca, ale nikt nie pokazał testu."], odradzany: ["Odradzany", "Testy pokazują wyraźną różnicę."] } as const;
@@ -13,7 +14,7 @@ function KandydatW({ k, do: co }: { k: Kandydat; do: string }) {
   return <article class={"kandydat " + k.werdykt}><div class="kand-g"><SmugaProduktu p={k as any} w={124} h={78} /><div><h3>{pelna(k)}</h3>{mam && <em class="mam">Już masz</em>}<p class="werd"><b>{WER[k.werdykt][0]}.</b> {k.werdykt === "odradzany" && testy === 1 ? "Jedyny znaleziony test pokazuje różnicę." : WER[k.werdykt][1]}</p></div></div>
     {(k.zgodne.length > 0 || k.rozne.length > 0) && <dl class="roznice">{k.zgodne.length > 0 && <><dt>Zgadza się</dt><dd>{k.zgodne.join(", ")}</dd></>}{k.rozne.length > 0 && <><dt>Różni się</dt><dd>{k.rozne.join(", ")}</dd></>}</dl>}
     <p class="meta">{testy ? `${testy} ${odmiana(testy, "test", "testy", "testów")} na sobie` : "Bez testów na sobie"}, {k.glosy} {odmiana(k.glosy, "niezależny głos", "niezależne głosy", "niezależnych głosów")}{k.reklamy ? `, ${k.reklamy} ${odmiana(k.reklamy, "reklama", "reklamy", "reklam")}` : ""}</p>
-    <div class="akcje"><button class="tekstowy" aria-expanded={o} onClick={() => setO(!o)}>{o ? "Ukryj dowody" : "Pokaż dowody"}</button><a class="tekstowy" href={"https://www.ceneo.pl/;szukaj-" + encodeURIComponent(pelna(k).replace(/['’]/g, ""))} target="_blank" rel="noopener noreferrer">Ceny w Polsce</a>{k.werdykt !== "odradzany" && !zakupy.lista.some((z) => z.nazwa === pelna(k)) && <button class="tekstowy" onClick={() => { zakupy.zapisz(noweId(), { nazwa: pelna(k), rodzaj: k.rodzaj, powod: "zamiennik: " + co, dodano: Date.now() }); doZakupow(); }}>Do zakupów</button>}</div>
+    <div class="akcje"><button class="tekstowy" aria-expanded={o} onClick={() => setO(!o)}>{o ? "Ukryj dowody" : "Pokaż dowody"}</button><button class="tekstowy" onClick={() => doCen(pelna(k), { rodzaj: k.rodzaj })}>Najlepsza cena</button>{k.werdykt !== "odradzany" && !zakupy.lista.some((z) => z.nazwa === pelna(k)) && <button class="tekstowy" onClick={() => { zakupy.zapisz(noweId(), { nazwa: pelna(k), rodzaj: k.rodzaj, powod: "zamiennik: " + co, dodano: Date.now() }); doZakupow(); }}>Do zakupów</button>}</div>
     {o && <Zrodla lista={k.dowody.map((d) => ({ url: d.url, domena: d.autor || d.domena, tytul: d.cytat ? `„${d.cytat}”` : d.tytul }))} />}</article>;
 }
 export function SledztwoE({ q, r }: { q?: string; r?: string }) {
