@@ -11,7 +11,7 @@ for f in glob.glob(A + "/cache/*.json"):
     for x in (d or {}).get("items", []) if isinstance(d, dict) else []: OC[x.get("id")] = (x.get("averageRating") or 0, x.get("totalReviews") or 0)
 ZLE = r"palet|zestaw|\bduo\b|\btrio\b|quattro|\d+ ?(kolor|w 1 odcieni|cieni)|pędzel|\bbaza|primer|top ?coat|utrwalając\w* do|bezbarwn|przezroczyst|transparent|\bclear\b|korektor|odżywk|serum do rzęs|do paznokci|henna|mydeł|peeling|maska|naklejk|kalendarz|pielęgnacyjn\w* do ust|ochronn|dla dzieci|stitch|kitty|kuromi|smacker"
 MAT, POL = r"matow|\bmat\b|matt|matte|blur|velvet|aksamit|pudrow|mousse|suede", r"błyszcz|połysk|lustrzan|winyl|vinyl|glow|shine|gloss|lśni|glass|mokr"
-BLASK = r"błyszcz|metal|brokat|perł|shimmer|glitter|foli|rozświetl|diament|glow|sparkl|chrome|holo|satyn|multi|mienią|kameleon|duochrom|star"
+BLASK = r"shimmie|błyszcz|metal|brokat|perł|shimmer|glitter|foli|rozświetl|diament|glow|sparkl|chrome|holo|satyn|multi|mienią|kameleon|duochrom|star"
 SKROT = {"NYX Professional Makeup": "NYX", "Maybelline New York": "Maybelline", "L'Oréal Paris": "L'Oréal", "Eveline Cosmetics": "Eveline", "MUA MakeUp Academy": "MUA", "Yves Saint Laurent": "YSL"}
 EAN = {x["ean"] for x in json.load(open(A + "/rossmann.json"))}  # Catrice i Essence sa tez w Hebe i Naturze, wiec biore i te odcienie, ktorych Rossmann nie ma
 O, odrz = {}, collections.Counter()

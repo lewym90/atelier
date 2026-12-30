@@ -1,6 +1,6 @@
 /** Linie prowadzace na twarzy. Kolejnosc i nazwy odpowiadaja lekcjom. */
 import constants from "../gen/constants.json";
-import { gladko, koniecKreski, obrysKreski, oko, type P } from "../engine/fine";
+import { gladko, koniecKreski, obrysKreskiPkt, oko, type P } from "../engine/fine";
 import type { LookConfig } from "../engine/look";
 const R = constants.regions;
 export type Linia = "kreska" | "roz" | "bronzer" | "brwi" | "usta" | "cien";
@@ -13,7 +13,7 @@ export function rysujLinie(c: CanvasRenderingContext2D, pts: ArrayLike<number>, 
   const kropka = (p: P, r = 2.6) => { c.setLineDash([]); c.beginPath(); c.arc(p[0], p[1], g * r, 0, 7); c.fillStyle = "#fff"; c.fill(); c.lineWidth = g; c.strokeStyle = "rgba(30,4,12,.6)"; c.stroke(); };
   for (const pr of [true, false]) {
     const o = oko(q, pr);
-    if (co === "kreska") { const s = obrysKreski(o, iod, look.shape.kreska), k = koniecKreski(o, iod, look.shape.kreska), br = q(pr ? 70 : 300); c.setLineDash([]); c.lineWidth = g * 2; c.strokeStyle = "rgba(30,4,12,.45)"; c.stroke(s); c.lineWidth = g * 0.8; c.strokeStyle = "#fff"; c.stroke(s); kres(() => { c.moveTo(k[0], k[1]); c.lineTo(k[0] + (br[0] - k[0]) * 0.75, k[1] + (br[1] - k[1]) * 0.75); }, true); kropka(k); }
+    if (co === "kreska") { const k = koniecKreski(o, iod, look.shape), l = obrysKreskiPkt(o, iod, look.shape, 90).slice(45, 78); kres(() => { c.moveTo(k[0], k[1]); l.forEach((p) => c.lineTo(p[0], p[1])); }); kropka(k); }
     if (co === "cien") { const l = o.luk, br = (pr ? R.RIGHT_BROW_LOWER : R.LEFT_BROW_LOWER).map(q), n = l.length - 1, up = (f: number, i: number): P => { const x = (i / n) * (br.length - 1), j = Math.min(br.length - 2, Math.floor(x)), r = x - j; const w: P = [br[j][0] + (br[j + 1][0] - br[j][0]) * r, br[j][1] + (br[j + 1][1] - br[j][1]) * r]; return [l[i][0] + (w[0] - l[i][0]) * f, l[i][1] + (w[1] - l[i][1]) * f]; }; const od = Math.round(n * 0.6), kr = l.slice(od).concat(l.map((_, i) => up(0.36, i)).slice(od).reverse()); kres(() => { gladko(c, [...kr, kr[0]]); }); c.setLineDash([]); c.fillStyle = "rgba(255,255,255,.2)"; c.beginPath(); gladko(c, [...kr, kr[0]]); c.fill(); kres(() => gladko(c, l.map((_, i) => up(0.52, i))), true); }
     if (co === "brwi") { const nos = q(pr ? 129 : 358), osX = o.gora, tecz = q(pr ? 471 : 476), kon = o.zew, L = iod * 0.95; const dl = (k: P): P => { const d = Math.hypot(k[0] - nos[0], k[1] - nos[1]) || 1; return [nos[0] + ((k[0] - nos[0]) / d) * L, nos[1] + ((k[1] - nos[1]) / d) * L]; }; for (const e of [[nos[0] + osX[0] * L, nos[1] + osX[1] * L] as P, dl(tecz), dl(kon)]) kres(() => { c.moveTo(nos[0], nos[1]); c.lineTo(e[0], e[1]); }, true); kropka(nos, 1.8); }
     if (co === "roz") { const s = q(pr ? 50 : 280), sk = q(pr ? 116 : 345), u = look.shape.roz === "uniesiony" ? 0.32 : 0, x = s[0] + (sk[0] - s[0]) * u, y = s[1] + (sk[1] - s[1]) * u, k = Math.atan2(sk[1] - s[1], sk[0] - s[0]); kres(() => c.ellipse(x, y, iod * 0.21, iod * 0.135, k, 0, 7)); c.setLineDash([]); c.fillStyle = "rgba(255,255,255,.14)"; c.fill(); const w = q(pr ? 127 : 356); kres(() => { c.moveTo(x + Math.cos(k) * iod * 0.23, y + Math.sin(k) * iod * 0.23); c.lineTo(w[0] + (x - w[0]) * 0.2, w[1] + (y - w[1]) * 0.2); }, true); }

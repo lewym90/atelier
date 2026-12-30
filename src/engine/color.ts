@@ -131,3 +131,6 @@ export function hexToRgb(value: string): Rgb {
     parseInt(digits.slice(4, 6), 16),
   ];
 }
+
+/** Jasnosc i barwa swiatla, odczytane ze skory (liniowe RGB). Tego samego uzywa malowanie i odczyt makijazu ze zdjecia. */
+export function swiatloNa(skora: ArrayLike<number>) { const j = (c: ArrayLike<number>) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], y = Math.max(0.01, j(skora)), eks = Math.max(0.16, Math.min(1.2, y / 0.46)), wz = [0.6, 0.365, 0.262], yw = j(wz), barwa = Array.from(skora, (v, i) => Math.max(0.72, Math.min(1.3, Math.pow(v / y / (wz[i] / yw), 0.4)))), n = j(barwa); return { eks, barwa: barwa.map((v) => v / n) }; }

@@ -1,0 +1,21 @@
+<!doctype html><base href="/"><body style="margin:0;background:#222;color:#fff;font:14px sans-serif"><script type="module">
+// Maluje znany makijaz na prawdziwej twarzy, odczytuje go z obrazu, maluje odczyt na czystej twarzy i porownuje.
+import {LOOKI} from "/src/dane/looki.ts"; import {kopia,napraw,pusty} from "/src/engine/look.ts"; import {pomaluj} from "/src/lib/malarz.ts"; import {twarzNaZdjeciu,naPlotno} from "/src/lib/twarz.ts"; import {odczytajMakijaz,deltaE,hexNaLab} from "/src/lib/analiza.ts"; import {ODCIENIE} from "/src/lib/odcienie.ts"; import {rgbToLab} from "/src/engine/color.ts";
+let z=5; const los=()=>(z=(z*16807)%2147483647)/2147483647, z1=(k)=>{const l=ODCIENIE[k].flatMap(g=>g[1]);return l[Math.floor(los()*l.length)][1]};
+const T=LOOKI.map(l=>[l.id,l.look]); for(let i=0;i<10;i++){const l=pusty();l.base.intensity=.5;l.lashes.intensity=.9;l.lipstick={color:z1("lipstick"),intensity:.85,finish:["matte","satin","gloss"][i%3]};if(i%5!==4){l.eyeshadow={color:z1("eyeshadow"),intensity:.45+.4*los(),finish:"matte"}} if(i%2){l.corner={color:z1("eyeshadow"),intensity:.7,finish:"matte"}} l.blush={color:z1("blush"),intensity:.35+.35*los(),finish:"satin"}; if(i%3===0)l.eyeliner={color:"#101010",intensity:.95,finish:"satin"}; T.push(["los"+i,l])}
+const med=(a)=>a.sort((x,y)=>x-y)[a.length>>1], S={usta:[],kolorUst:[],powieka:[],kacik:[],roz:[]};
+const X=[];for(const f of ["modelka","celeste","blondynka","zielona","usmiech"]){const i=new Image();i.src="/proba/twarze/"+f+".jpg";await i.decode();const c=naPlotno(i,i.naturalWidth,i.naturalHeight,1400);X.push([f,c,await twarzNaZdjeciu(c)])}
+for(const f of ["modelka","celeste","blondynka","zielona","usmiech"]){
+ const i=new Image(); i.src="/proba/twarze/"+f+".jpg"; await i.decode(); const c=naPlotno(i,i.naturalWidth,i.naturalHeight,1400), p=await twarzNaZdjeciu(c); if(!p)continue; const P=(n)=>[p[n*2],p[n*2+1]], iod=Math.hypot(P(33)[0]-P(263)[0],P(33)[1]-P(263)[1]);
+ const wyc=(k,x,y,r)=>{const g=k.getContext("2d",{willReadFrequently:true}).getImageData(Math.round(x-r),Math.round(y-r),Math.max(2,Math.round(2*r)),Math.max(2,Math.round(2*r))).data; const a=[[],[],[]]; for(let q=0;q<g.length;q+=4){const l=rgbToLab([g[q],g[q+1],g[q+2]]);a[0].push(l[0]);a[1].push(l[1]);a[2].push(l[2])} return a.map(med)};
+ const mie=(a,b,t)=>[P(a)[0]+(P(b)[0]-P(a)[0])*t,P(a)[1]+(P(b)[1]-P(a)[1])*t];
+ const M={usta:[mie(17,14,.45),mie(0,13,.5)],powieka:[mie(159,52,.3),mie(386,282,.3)],kacik:[mie(246,70,.25),mie(466,300,.25)],roz:[P(50),P(280)]};
+ {const r=odczytajMakijaz(c,p);console.log("CZYSTA",f,r.znalezione.join(","),"cien",r.look.eyeshadow.intensity.toFixed(2),r.look.eyeshadow.color,"roz",r.look.blush.intensity.toFixed(2))}
+ for(const [n,l0] of T){const l=napraw(kopia(l0)), a=pomaluj(c,p,l,1400), r=odczytajMakijaz(a,p), b=pomaluj(c,p,r.look,1400); const w={}; /* prawdziwe uzycie: makijaz z jednej twarzy trafia na inna */ const [,xc,xp]=X.find(e=>e[0]===(f==="modelka"?"celeste":"modelka")),XP=(n)=>[xp[n*2],xp[n*2+1]],xm=(a,b,t)=>[XP(a)[0]+(XP(b)[0]-XP(a)[0])*t,XP(a)[1]+(XP(b)[1]-XP(a)[1])*t],xi=Math.hypot(XP(33)[0]-XP(263)[0],XP(33)[1]-XP(263)[1]),xa=pomaluj(xc,xp,l,1400),xb=pomaluj(xc,xp,r.look,1400); const XM={powieka:xm(159,52,.3),kacik:xm(246,70,.25),roz:XP(50),usta:xm(17,14,.45)};
+  for(const m in M){w[m]=deltaE(wyc(xa,...XM[m],xi*.02),wyc(xb,...XM[m],xi*.02)); S[m].push(w[m])}
+  const k=deltaE(hexNaLab(r.look.lipstick.color),hexNaLab(l.lipstick.color)); S.kolorUst.push(k); if(k>9||w.powieka>9||w.roz>6)console.log("ZLE",f,n,"kolor ust",k.toFixed(1),l.lipstick.finish,l.lipstick.intensity,JSON.stringify(Object.fromEntries(Object.entries(w).map(([a,b])=>[a,+b.toFixed(1)]))));
+  if(new URLSearchParams(location.search).get("o")===f+n){for(const q of [a,b]){const d=document.createElement("canvas");d.width=460;d.height=560;d.getContext("2d").drawImage(q,P(168)[0]-1.15*iod,P(10)[1]-.1*iod,2.3*iod,2.8*iod,0,0,460,560);document.body.append(d)}}}
+}
+for(const k in S){const a=[...S[k]].sort((x,y)=>x-y);console.log("WYNIK",k,"n",a.length,"mediana",a[a.length>>1].toFixed(1),"p90",a[Math.floor(a.length*.9)].toFixed(1),"max",a.at(-1).toFixed(1))}
+document.title="gotowe";
+</script>

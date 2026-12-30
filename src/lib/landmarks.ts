@@ -23,6 +23,8 @@ export interface Landmarker {
    * ...]) in the source's own pixel space, or null when no face is found.
    */
   detect(source: TexImageSource, timestampMs: number): Float32Array | null;
+  /** Udaje dluga przerwe, zeby wygladzanie nie mieszalo dwoch roznych obrazow. */
+  przerwa(): void;
 }
 
 async function createFaceLandmarker(
@@ -61,9 +63,10 @@ export async function createLandmarker(modelUrl: string): Promise<Landmarker> {
   // then silently returns no face. Clamping here makes that impossible for
   // any caller, while leaving the timestamp each caller reasons about (the
   // landmark smoothing filter's, for one) untouched.
-  let lastTimestamp = Number.NEGATIVE_INFINITY;
+  let lastTimestamp = Number.NEGATIVE_INFINITY, przesuniecie = 0;
 
   return {
+    przerwa() { przesuniecie += 2000; },
     detect(source: TexImageSource, timestampMs: number): Float32Array | null {
       // An <img> on the page reports its laid-out size as width/height; the
       // landmarks are fractions of its pixel size, which is naturalWidth.
@@ -80,7 +83,7 @@ export async function createLandmarker(modelUrl: string): Promise<Landmarker> {
             ? source.naturalHeight
             : (source as HTMLCanvasElement).height;
 
-      const monotonic = timestampMs > lastTimestamp ? timestampMs : lastTimestamp + 1;
+      const monotonic = Math.max(timestampMs + przesuniecie, lastTimestamp + 1);
       lastTimestamp = monotonic;
       const result = faceLandmarker.detectForVideo(source, monotonic);
       const face = result.faceLandmarks[0];

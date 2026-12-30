@@ -1,0 +1,13 @@
+<!doctype html><base href="/"><body style="margin:0;background:#222;color:#fff;font:15px sans-serif"><script type="module">
+// Warianty dokladnych ustawien na jednym zdjeciu: ?f=lena&k=oko&z=oczy|usta
+import {LOOKI} from "/src/dane/looki.ts"; import {kopia,napraw} from "/src/engine/look.ts"; import {pomaluj} from "/src/lib/malarz.ts"; import {twarzNaZdjeciu,naPlotno} from "/src/lib/twarz.ts";
+const q=new URLSearchParams(location.search), kadr=q.get("k")||"oko", W=+(q.get("w")||620), wz=kopia(LOOKI.find(l=>l.id===(q.get("l")||"wesele")).look);
+const i=new Image(); i.src="/proba/twarze/"+(q.get("f")||"lena")+".jpg"; await i.decode(); const c=naPlotno(i,i.naturalWidth,i.naturalHeight,1600), p=await twarzNaZdjeciu(c), P=(n)=>[p[n*2],p[n*2+1]], iod=Math.hypot(P(33)[0]-P(263)[0],P(33)[1]-P(263)[1]);
+const S={usta:[P(13)[0],P(13)[1],1.0,.62],oko:[(P(33)[0]+P(133)[0])/2-.06*iod,(P(159)[1]+P(52)[1])/2,.85,.6]}[kadr], w=S[2]*iod,h=S[3]*iod;
+const f=(z)=>{const l=napraw(kopia(wz));z(l);return l}, cien=(l,k,m,g,n)=>{l.eyeshadow.color=k;l.eyeshadow.intensity=m;l.corner.color=g;l.corner.intensity=n};
+const V={oczy:[["bez kacika",l=>cien(l,"#C49A82",.6,"#4A2A22",0)],["kacik czekolada",l=>cien(l,"#C49A82",.6,"#4A2A22",.7)],["kacik burgund",l=>cien(l,"#D6B09A",.6,"#641F33",.8)],["kacik granat, wysoko",l=>{cien(l,"#B9A7A0",.6,"#2C3550",.85);l.shape.wysCienia=1.35}],["kreska gruba dluga",l=>{l.shape.grubosc=1.7;l.shape.dlugosc=1.5;l.shape.unies=6}],["kreska cienka krotka",l=>{l.shape.grubosc=.6;l.shape.dlugosc=.6;l.shape.unies=-6}],["rzesy dlugie",l=>{l.shape.dlRzes=1.5}],["cien nisko",l=>{cien(l,"#8E5B52",.8,"#4A2A22",.7);l.shape.wysCienia=.7}]],
+usta:[["wzor",l=>{}],["powiekszenie 0.6",l=>{l.shape.powiekszenie=.6}],["powiekszenie 1",l=>{l.shape.powiekszenie=1}],["ombre 1",l=>{l.shape.ombre=1;l.lipliner.color="#5B1A2C";l.lipliner.intensity=.8}],["ombre .6 bez konturowki",l=>{l.shape.ombre=.6;l.lipliner.intensity=0}],["ombre polysk",l=>{l.shape.ombre=.8;l.lipstick.finish="gloss"}]]}[q.get("z")||"oczy"];
+document.body.style.cssText+=";display:flex;flex-wrap:wrap;gap:6px";
+for(const [n,z] of V){const k=pomaluj(c,p,f(z),1600), b=document.createElement("div"), d=document.createElement("canvas"); d.width=W;d.height=Math.round(W*h/w); const x=d.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(k,S[0]-w/2,S[1]-h/2,w,h,0,0,d.width,d.height); b.append(n,document.createElement("br"),d); document.body.append(b)}
+document.title="gotowe";
+</script>

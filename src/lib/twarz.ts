@@ -12,7 +12,8 @@ export function wykrywacz(): Promise<Landmarker> {
 export async function twarzNaZdjeciu(zr: HTMLCanvasElement): Promise<Float32Array | null> {
   const w = await wykrywacz();
   let r: Float32Array | null = null;
-  for (let i = 0; i < 3; i++) r = w.detect(zr, performance.now()) ?? r;
+  for (let i = 0; i < 3; i++) { w.przerwa(); r = w.detect(zr, performance.now()) ?? r; }
+  w.przerwa();
   return r;
 }
 export function naPlotno(zr: CanvasImageSource, w: number, h: number, maks = 1600): HTMLCanvasElement {

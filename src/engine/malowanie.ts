@@ -1,6 +1,6 @@
 /** Nakladanie makijazu na klatke. Wszystko w pelnej rozdzielczosci obrazu, na karcie graficznej. */
 import siatka from "../gen/siatka.json";
-import { hexToRgb } from "./color";
+import { hexToRgb, swiatloNa } from "./color";
 import type { Kontury, Oko } from "./kontur";
 import type { P } from "./fine";
 import { PRODUCT_ORDER, type LookConfig } from "./look";
@@ -11,7 +11,7 @@ const linHex = (h: string) => hexToRgb(h).map((v) => lin(v / 255));
 const jas = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 // powierzchnia trojkatow wzorcowej twarzy, do policzenia kata, pod jakim widac skore
 const POLE = new Float32Array(T.length / 3); for (let i = 0; i < POLE.length; i++) { const [a, b, c] = [T[i * 3], T[i * 3 + 1], T[i * 3 + 2]].map((k) => [W3[k * 3], W3[k * 3 + 1], W3[k * 3 + 2]]), u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]); POLE[i] = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; }
-export interface Opcje { lustro?: boolean; podzial?: number | null }
+export interface Opcje { lustro?: boolean; podzial?: number | null; /** Zostawia to, co juz jest po lewej stronie podzialu. */ dolozPrawa?: boolean }
 
 export class Pracownia {
   private gl: WebGL2RenderingContext; private pr: Record<string, WebGLProgram> = {}; private lok = new Map<string, WebGLUniformLocation | null>();
@@ -57,7 +57,7 @@ export class Pracownia {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, jest ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (jest) gl.generateMipmap(gl.TEXTURE_2D);
     if (jest) this.maski(pts!, k!, look, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.useProgram(this.pr.calosc); const U = (n: string) => this.u("calosc", n);
-    gl.uniform1f(U("uLustro"), o.lustro ? 1 : 0); gl.uniform1f(U("uPodzial"), o.podzial ?? -1); gl.uniform1f(U("uJest"), jest ? 1 : 0); gl.uniform2f(U("uWym"), w, h);
+    gl.uniform1f(U("uLustro"), o.lustro ? 1 : 0); gl.uniform1f(U("uPodzial"), o.podzial ?? -1); gl.uniform1f(U("uJest"), jest ? 1 : 0); gl.uniform2f(U("uWym"), w, h); gl.uniform1f(U("uOdrzuc"), o.dolozPrawa ? 1 : 0); gl.uniform1f(U("uOmbre"), look.shape.ombre);
     if (jest) {
       const s = this.swiatlo(k!); gl.uniform1f(U("uIod"), k!.iod); gl.uniform3fv(U("uCera"), k!.skora); gl.uniform3fv(U("uWarga"), k!.warga); gl.uniform1f(U("uWargaP"), k!.wargaP); gl.uniform3fv(U("uSwiatlo"), s.barwa); gl.uniform1f(U("uEks"), s.eks);
       gl.uniform3fv(U("uK[0]"), PRODUCT_ORDER.flatMap((n) => linHex(look[n].color))); gl.uniform1fv(U("uI[0]"), PRODUCT_ORDER.map((n) => look[n].intensity)); gl.uniform1i(U("uFin"), { matte: 0, satin: 1, gloss: 2 }[look.lipstick.finish]);
@@ -66,7 +66,7 @@ export class Pracownia {
     this.daj("calosc", { uKl: this.kl, uSk: this.tex.skora, uUs: this.tex.usta, uO1: this.tex.o1, uO2: this.tex.o2, uNi: this.tex.ni ?? this.tex.skora }); this.pelny();
   }
   /** Jasnosc i barwa swiatla na twarzy: ta sama szminka w cieniu jest ciemniejsza, a przy zarowce cieplejsza. */
-  private swiatlo(k: Kontury) { const y = Math.max(0.01, jas(k.skora)), eks = Math.max(0.16, Math.min(1.2, y / 0.46)), wz = [0.6, 0.365, 0.262], yw = jas(wz), barwa = k.skora.map((v, i) => Math.max(0.72, Math.min(1.3, Math.pow(v / y / (wz[i] / yw), 0.4)))), n = jas(barwa); return { eks, barwa: barwa.map((v) => v / n) }; }
+  private swiatlo(k: Kontury) { return swiatloNa(k.skora); }
 
   private maski(pts: ArrayLike<number>, k: Kontury, look: LookConfig, w: number, h: number) {
     const gl = this.gl, d = this.dane, wstaw = (r: number, p: P[]) => p.forEach((q, i) => { d[(r * 128 + i) * 2] = q[0]; d[(r * 128 + i) * 2 + 1] = q[1]; });
@@ -83,14 +83,14 @@ export class Pracownia {
     const czysc = (n: string, W: number, H: number) => { gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb[n]); gl.viewport(0, 0, W, H); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
     czysc("skora", w >> 1, h >> 1); gl.useProgram(this.pr.skora); gl.uniform2f(this.u("skora", "uWym"), w, h); gl.uniform1i(this.u("skora", "uRoz"), { jablka: 0, uniesiony: 1, slonce: 2 }[look.shape.roz]); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(znak > 0 ? gl.CCW : gl.CW); gl.bindVertexArray(this.vaS); gl.drawElements(gl.TRIANGLES, T.length, gl.UNSIGNED_SHORT, 0); gl.disable(gl.CULL_FACE);
 
-    czysc("usta", w, h); gl.useProgram(this.pr.usta); this.daj("usta", { uPkt: this.pkt }); gl.uniform2f(this.u("usta", "uWym"), w, h); gl.uniform1f(this.u("usta", "uIod"), k.iod); gl.uniform1i(this.u("usta", "uNz"), k.usta.length); gl.uniform1i(this.u("usta", "uNw"), k.wew.length); gl.uniform1f(this.u("usta", "uOtw"), k.otwarte); gl.uniform2fv(this.u("usta", "uSr"), k.srodekUst); gl.uniform2fv(this.u("usta", "uDol"), k.dol);
-    this.okno(k.usta, k.iod * 0.03); this.pelny();
+    czysc("usta", w, h); gl.useProgram(this.pr.usta); this.daj("usta", { uPkt: this.pkt }); gl.uniform2f(this.u("usta", "uWym"), w, h); gl.uniform1f(this.u("usta", "uIod"), k.iod); gl.uniform1i(this.u("usta", "uNz"), k.usta.length); gl.uniform1i(this.u("usta", "uNw"), k.wew.length); gl.uniform1f(this.u("usta", "uOtw"), k.otwarte); gl.uniform2fv(this.u("usta", "uSr"), k.srodekUst); gl.uniform2fv(this.u("usta", "uDol"), k.dol); gl.uniform2fv(this.u("usta", "uOsU"), k.os); gl.uniform1f(this.u("usta", "uPolU"), k.polUst); gl.uniform1f(this.u("usta", "uPow"), look.shape.powiekszenie);
+    this.okno(k.usta, k.iod * 0.06); this.pelny();
 
-    czysc("oko", w, h); gl.useProgram(this.pr.oko); this.daj("oko", { uPkt: this.pkt }); gl.uniform2f(this.u("oko", "uWym"), w, h); gl.uniform1f(this.u("oko", "uIod"), k.iod); gl.uniform1i(this.u("oko", "uCien"), { miekki: 0, smoky: 1, zewnetrzny: 2 }[look.shape.cien]);
+    czysc("oko", w, h); gl.useProgram(this.pr.oko); this.daj("oko", { uPkt: this.pkt }); gl.uniform2f(this.u("oko", "uWym"), w, h); gl.uniform1f(this.u("oko", "uIod"), k.iod); gl.uniform1i(this.u("oko", "uCien"), { miekki: 0, smoky: 1, zewnetrzny: 2 }[look.shape.cien]); gl.uniform1f(this.u("oko", "uWysC"), look.shape.wysCienia); gl.uniform1f(this.u("oko", "uKacik"), look.corner.intensity > 0 ? 1 : 0);
     k.oczy.forEach((e, i) => { gl.uniform1i(this.u("oko", "uK"), i); gl.uniform2fv(this.u("oko", "uOs"), e.os); gl.uniform2fv(this.u("oko", "uGora"), e.wgore); gl.uniform1f(this.u("oko", "uDl"), e.dl); this.okno([...e.gora, ...e.dol, ...e.brewObrys, ...e.kreska], k.iod * 0.07); this.pelny(); });
     gl.disable(gl.SCISSOR_TEST);
     if (look.lashes.intensity > 0) {
-      const r = rzesy(k, Math.min(1, look.lashes.intensity)); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb.rzesy); gl.useProgram(this.pr.rzesy); gl.uniform2f(this.u("rzesy", "uWym"), w, h); gl.bindVertexArray(this.vaR); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufR); gl.bufferData(gl.ARRAY_BUFFER, r, gl.DYNAMIC_DRAW);
+      const r = rzesy(k, Math.min(1, look.lashes.intensity), look.shape.dlRzes); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb.rzesy); gl.useProgram(this.pr.rzesy); gl.uniform2f(this.u("rzesy", "uWym"), w, h); gl.bindVertexArray(this.vaR); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufR); gl.bufferData(gl.ARRAY_BUFFER, r, gl.DYNAMIC_DRAW);
       gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.colorMask(true, false, false, false); gl.drawArrays(gl.TRIANGLES, 0, r.length / 4); gl.colorMask(true, true, true, true); gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
     }
     // szerokie swiatlo skory: oczy maja wtedy ok. 40 pikseli rozstawu
@@ -103,7 +103,7 @@ export class Pracownia {
 
 /** Rzesy: cienkie, zwezane wloski, zebrane w kepki po dwa, trzy. Kazdy lekko inny, ale staly miedzy klatkami. */
 const los = (i: number) => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
-function rzesy(k: Kontury, moc: number): Float32Array {
+function rzesy(k: Kontury, moc: number, dlR: number): Float32Array {
   const o: number[] = [], I = k.iod, kawalki = 9;
   const wlos = (b: P, os: P, g: P, bok: number, wys: number, L: number, gr: number, kr: number) => {
     // najpierw w dol i na zewnatrz, potem wywiniecie ku gorze
@@ -121,7 +121,7 @@ function rzesy(k: Kontury, moc: number): Float32Array {
       // kepki roznej szerokosci: wlosy wychodza osobno, a czubki schodza sie razem
       const s = i + ko * 71, t0 = 0.15, kep = Math.floor(i / 2.7 + los(ko + 5) * 0.8), t = Math.min(1, t0 + ((1 - t0) * (i + (los(s) - 0.5) * 1.1)) / (n - 1)), tk = t0 + ((1 - t0) * (kep * 2.7 + 1.35)) / (n - 1) + (los(kep + ko * 31 + 300) - 0.5) * 0.02, b = na(e.gora, t);
       const prof = 0.3 + 0.7 * Math.pow(Math.sin(Math.min(1, t * 0.74 + 0.03) * Math.PI), 1.2), dlug = 0.62 + 0.3 * los(s + 40) + 0.22 * los(kep + ko * 17 + 400);
-      const L = I * 0.072 * prof * dlug * (0.62 + 0.38 * moc), bok = -0.55 + 1.5 * t + (tk - t) * 7 + (los(s + 80) - 0.5) * 0.16;
+      const L = I * 0.072 * dlR * prof * dlug * (0.62 + 0.38 * moc), bok = -0.55 + 1.5 * t + (tk - t) * 7 + (los(s + 80) - 0.5) * 0.16;
       wlos(b, e.os, e.wgore, bok, (0.9 - 0.25 * Math.abs(t - 0.5) + (los(s + 160) - 0.5) * 0.2) * zam, L, I * 0.0027 * (0.65 + 0.6 * los(s + 120)), 0.62 + 0.38 * los(s + 500));
     }
     if (moc > 0.55) for (let i = 0; i < 19; i++) { const t = 0.3 + (0.68 * (i + (los(i + 200 + ko * 50) - 0.5) * 1.2)) / 18, b = na(e.dol, t); wlos(b, e.os, e.wgore, -0.2 + 0.95 * t + (los(i + 240) - 0.5) * 0.3, -0.7, I * 0.021 * (0.5 + 0.7 * los(i + 260 + ko * 9)), I * 0.0014, 0.5 * (moc - 0.35)); }

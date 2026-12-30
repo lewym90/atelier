@@ -1,0 +1,8 @@
+<!doctype html><base href="/"><script type="module">
+import {twarzNaZdjeciu,naPlotno} from "/src/lib/twarz.ts"; import {konturyTwarzy} from "/src/engine/kontur.ts"; import {DEFAULT_SHAPE} from "/src/engine/look.ts";
+const L=(v)=>{const c=v/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4}, J=(c)=>.2126*c[0]+.7152*c[1]+.0722*c[2];
+for(const f of ["modelka","celeste","blondynka","zielona","usmiech","smiech","lauren"]){const i=new Image();i.src="/proba/twarze/"+f+".jpg";await i.decode();const c=naPlotno(i,i.naturalWidth,i.naturalHeight,1400),p=await twarzNaZdjeciu(c),k=konturyTwarzy(c,p,c.width,c.height,DEFAULT_SHAPE,{},false),g=c.getContext("2d",{willReadFrequently:true});
+ k.oczy.forEach((e,oi)=>{const s=(u0,u1,v0,v1)=>{const a=[[],[],[]];for(let i=0;i<28;i++){const u=i/27;if(u<u0||u>u1)continue;for(let v=v0;v<=v1;v+=.04){const x=e.gora[i][0]+(e.brew[i][0]-e.gora[i][0])*v,y=e.gora[i][1]+(e.brew[i][1]-e.gora[i][1])*v,d=g.getImageData(x|0,y|0,1,1).data;for(let q=0;q<3;q++)a[q].push(L(d[q]))}}return a.map(z=>z.sort((x,y)=>x-y)[z.length>>1])};
+  const F=(c)=>{const y=J(c),s=J(k.skora);return "Y "+Math.log(y/s).toFixed(2)+" r/g "+(Math.log(c[0]/c[1])-Math.log(k.skora[0]/k.skora[1])).toFixed(2)+" b/g "+(Math.log(c[2]/c[1])-Math.log(k.skora[2]/k.skora[1])).toFixed(2)};
+  console.log(f,oi,"srodek",F(s(.34,.64,.19,.33)),"| zewn",F(s(.76,.96,.19,.39)),"| zalam",F(s(.4,.75,.42,.46)),"| brew",F(s(.4,.8,.8,.88)))})}
+document.title="gotowe";</script>

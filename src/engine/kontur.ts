@@ -17,7 +17,7 @@ const GORA_W = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], DOL_W = [308,
 const OKO_D = [[133, 155, 154, 153, 145, 144, 163, 7, 33], [362, 382, 381, 380, 374, 373, 390, 249, 263]];
 const SKORA = [50, 101, 118, 205, 36, 280, 330, 347, 425, 266, 151, 108, 337, 9, 117, 346];
 
-export interface Oko { gora: P[]; dol: P[]; brew: P[]; brewObrys: P[]; kreska: P[]; os: P; wgore: P; dl: number; otwarcie: number }
+export interface Oko { gora: P[]; dol: P[]; brew: P[]; brewObrys: P[]; kreska: P[]; os: P; wgore: P; dl: number; otwarcie: number; geo: OkoGeo }
 export interface Kontury {
   iod: number; os: P; dol: P; srodekUst: P; polUst: number; otwarte: number;
   /** Zamkniety obrys: gorna warga od prawego kacika do lewego, potem dolna z powrotem. */
@@ -86,6 +86,8 @@ const srednia = (l: number[][]) => { const o = [0, 0, 0]; for (const v of l) for
 const wPoly = (p: P[], x: number, y: number) => { let w = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) w = !w; return w; };
 const jasn = (c: ArrayLike<number>) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
+/** Te same kontury z inna kreska: do porownania dwoch makijazy na jednej twarzy. */
+export const zKreska = (k: Kontury, s: Shape): Kontury => ({ ...k, oczy: k.oczy.map((e) => ({ ...e, kreska: obrysKreskiPkt(e.geo, k.iod, s, N_KRESKA) })) as [Oko, Oko] });
 /** Kacik ust to koniec ciemnej linii miedzy wargami, a nie punkt z modelu. */
 function kacik(z: Wycinek, wewn: P, zewn: P, os: P, dol: P, iod: number): P {
   const L = (x: number, y: number) => { probka(z, x, y, tmp); return 0.3 * tmp[0] + 0.6 * tmp[1] + 0.1 * tmp[2]; }, krok = iod * 0.007, bok = iod * 0.006, sz = iod * 0.022;
@@ -144,7 +146,7 @@ export function konturyTwarzy(zr: CanvasImageSource, pts: ArrayLike<number>, W: 
     const oc = () => gora.map((p, i) => Array.from({ length: 13 }, (_, j) => { let l = 0; for (const t of [-0.6, 0, 0.6]) { probka(z, p[0] + g[0] * kr * (j - 6 + t) + o[0] * kr * t, p[1] + g[1] * kr * (j - 6 + t) + o[1] * kr * t, tmp); l += 0.3 * tmp[0] + 0.6 * tmp[1] + 0.1 * tmp[2]; } const kon = Math.min(i, N_OKO - 1 - i) < 2 ? 3 : 0.6; return -l / 3 / 60 - kon * ((j - 6) / 6) ** 2; }));
     const po = !mierz ? pam.powieki![k] : mieszaj(pop.powieki?.[k], sciezka(oc(), 0.25, false), al); powieki.push(po); gora = gora.map((p, i): P => [p[0] + g[0] * kr * po[i], p[1] + g[1] * kr * po[i]]);
     const bd = (pr ? R.RIGHT_BROW_LOWER : R.LEFT_BROW_LOWER).map(q), bg = (pr ? R.RIGHT_BROW_UPPER : R.LEFT_BROW_UPPER).map(q), geo: OkoGeo = { luk: gora, wew: gora[0], zew: gora[N_OKO - 1], os: o, gora: g, dl };
-    return { gora, dol: dl2, brew: krzywa(bd, N_OKO), brewObrys: [...krzywa(bd, N_BREW), ...krzywa(bg, N_BREW).reverse()], kreska: obrysKreskiPkt(geo, iod, ksztalt.kreska, N_KRESKA), os: o, wgore: g, dl, otwarcie: otw };
+    return { gora, dol: dl2, brew: krzywa(bd, N_OKO), brewObrys: [...krzywa(bd, N_BREW), ...krzywa(bg, N_BREW).reverse()], kreska: obrysKreskiPkt(geo, iod, ksztalt, N_KRESKA), os: o, wgore: g, dl, otwarcie: otw, geo };
   }) as [Oko, Oko];
   if (zywo) { pam.usta = pu; pam.wew = pw; pam.kat = kat; pam.powieki = powieki; pam.skora = skora; pam.warga = warga; pam.wargaP = wargaP; }
   const ka = gz[0], kb = gz[N_USTA - 1];

@@ -1,7 +1,7 @@
 import { wejdz } from "./wspolne.mjs"; const { b, p, bl, S, go, z, krok } = await wejdz();
 await krok("lustro kamera", async () => { await go("/lustro", 9000); await z("50-lustro"); });
 await krok("look", async () => { await p.locator(".look-k", { hasText: "Kieliszek burgunda" }).click(); await S(2500); await z("51-burgund"); });
-await krok("podzial", async () => { await p.getByLabel("Porównaj przed i po").click(); await S(2000); await z("52-podzial"); await p.getByLabel("Porównaj przed i po").click(); });
+await krok("podzial", async () => { await p.getByLabel("Porównaj dwa makijaże").click(); await S(2000); await z("52-podzial"); await p.getByLabel("Porównaj dwa makijaże").click(); });
 await krok("kreator", async () => { await p.getByRole("tab", { name: "Kreator" }).click(); await p.locator(".kr-w").first().click(); await S(500); await p.locator(".kr.otw .kr-o").nth(4).click(); await S(1500); await z("53-kreator"); await p.getByRole("tab", { name: "Pomysły" }).click(); await S(400); });
 await krok("zapis", async () => { await p.getByLabel("Zapisz makijaż").click(); await S(600); await p.getByLabel("Nazwa").fill("Próba na wesele"); await z("54-zapis"); await p.getByRole("button", { name: "Zapisz", exact: true }).click(); await S(1500); await z("54b-po-zapisie"); await go("/lustro", 7000); });
 await krok("zdjecie", async () => { await p.getByLabel("Zrób zdjęcie").click(); await S(1500); await z("55-zdjecie"); await p.keyboard.press("Escape"); await S(600); });

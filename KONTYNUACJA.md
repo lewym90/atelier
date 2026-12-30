@@ -54,3 +54,12 @@ Autor odrzucił pierwszą wersję („jak maski dla dzieci”). Silnik napisany 
 - Serwer, zadanie `odcienie`: bez AI sprawdza na stronach marek, czy odcień jest w sprzedaży, pamięta 3 dni. Kiko zawsze zwraca „OutOfStock” w danych strony, więc tej flagi nie bierzemy pod uwagę.
 - Kolor dotyczy próbki producenta, nie koloru na ustach. Na ekranie jest o tym zdanie.
 - Przejazd: `proba/e11.mjs` (także `LAPTOP=1`), z `NODE_USE_ENV_PROXY=1` przy atrapie, żeby serwer dosięgnął stron marek.
+
+## 2.0.0 (30.12.2026): Lustro jako narzędzie
+- Silnik: element `corner` (cień w kąciku), suwaki w `shape` (`grubosc, dlugosc, unies, wysCienia, powiekszenie, ombre, dlRzes`), dwa makijaże naraz (`Malarz.maluj` z opcją `lewa`).
+- `Lustro.tsx`: zbliżenie na oczy i usta (`prowadz`, transform na `.plotna`), historia zmian (`his`), porównanie z wybranym makijażem, podpowiedź o świetle, pomiar cery z białą kartką.
+- `pomiar.ts`: ocena z kilku klatek w milimetrach (miarka = tęczówka 11,7 mm), `sprawdzSwiatlo`, `zmierzCere`. Dokładność na próbach: długość skrzydełka do ok. 1,5 mm, kąt do 4 stopni.
+- `twarz.ts`: przed analizą zdjęcia wołamy `przerwa()`. Bez tego wygładzanie MediaPipe miesza punkty z żywego obrazu i ze zdjęcia, a pomiar się rozjeżdża.
+- `odcienie.ts`: `roznicaBarwna` (szarość nie udaje granatu), `podpowiedzi`, `podklady`, `opisCery`, filtr ceny w `dobierz`.
+- Próby: `proba/e12.mjs` (z `KAM=` klipem twarzy z białą kartką, `KX`, `KY` = miejsce kartki), `proba/kopia.html`, `proba/pomiar.html`, `proba/lab2.html`. e1 i e8 wymagają świeżo uruchomionej atrapy serwera.
+- Serwer bez zmian (nadal 1.4.0).

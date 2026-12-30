@@ -43,9 +43,11 @@ float odcinek(vec2 p,vec2 a,vec2 b,out float t){vec2 d=b-a;t=clamp(dot(p-a,d)/ma
 float obrys(vec2 p,int r,int n){float m=1e9;bool w=false;vec2 a=P(r,n-1);for(int i=0;i<n;i++){vec2 b=P(r,i);float t;m=min(m,odcinek(p,a,b,t));if((b.y>p.y)!=(a.y>p.y)&&p.x<(a.x-b.x)*(p.y-b.y)/(a.y-b.y)+b.x)w=!w;a=b;}return w?m:-m;}`;
 /** R krycie pomadki, G konturowka, B polozenie w poprzek wargi (0 brzeg, 1 linia ust), A dolna warga. */
 export const USTA = `${G}
-in vec2 vUv;${KSZTALTY}uniform int uNz,uNw;uniform float uOtw;uniform vec2 uSr,uDol;out vec4 o;
+in vec2 vUv;${KSZTALTY}uniform int uNz,uNw;uniform float uOtw,uPow,uPolU;uniform vec2 uSr,uDol,uOsU;out vec4 o;
 void main(){
   vec2 p=vUv*uWym;float z=obrys(p,0,uNz),w=obrys(p,1,uNw);
+  // powiekszenie ust poza kontur: najwiecej na srodku, w kacikach nic
+  if(uPow>0.)z+=uPow*.021*uIod*(1.-smoothstep(.42,.95,abs(dot(p-uSr,uOsU))/uPolU));
   float mi=max(.0095*uIod,.8),kr=smoothstep(-mi*.7,mi,z);
   if(uOtw>.012)kr*=1.-smoothstep(-mi*.9,mi*.6,w)*smoothstep(.012,.035,uOtw);
   float dz=max(z,0.),dw=max(-w,0.);
@@ -54,7 +56,7 @@ void main(){
 }`;
 /** Oko: 1 = cien, kacik zewnetrzny, blysk, kreska; 2 = (rzesy dokladane osobno), wlasne rzesy, brew, otwor oka. */
 export const OKO = `${G}
-in vec2 vUv;${KSZTALTY}uniform int uK,uCien;uniform vec2 uOs,uGora;uniform float uDl;
+in vec2 vUv;${KSZTALTY}uniform int uK,uCien;uniform vec2 uOs,uGora;uniform float uDl,uWysC,uKacik;
 layout(location=0) out vec4 o1;layout(location=1) out vec4 o2;
 void main(){
   vec2 p=vUv*uWym;const int N=28;
@@ -68,7 +70,7 @@ void main(){
   float fi=u*float(N-1);int j=min(int(fi),N-2);vec2 br=mix(P(6+uK,j),P(6+uK,j+1),fi-float(j));
   vec2 wA=P(2+uK,0),wB=P(2+uK,N-1);
   float ex=dot(p-wB,uOs)/I,en=-dot(p-wA,uOs)/I;           // za kacikami
-  float wys=max(dot(br-q,uGora),.12*I),h=dot(p-q,uGora),v=h/wys;
+  float wys=max(dot(br-q,uGora),.12*I),h=dot(p-q,uGora),v=h/(wys*uWysC);
   float nad=smoothstep(-.012,.012,h/I);
   // za zewnetrznym kacikiem cien ucieka ku koncowi brwi
   float kon=ex>0.?exp(-pow(max(0.,ex-max(0.,h/I)*.35)/.08,2.))*smoothstep(-.02,.03,h/I+ex*.12):1.;
@@ -77,8 +79,10 @@ void main(){
   if(uCien==1){cien=(1.-smoothstep(.34,.92,v));gleb=(1.-smoothstep(.03,.52,v))*mix(.72,1.,smoothstep(.2,.8,u));sk*=1.25;}
   else if(uCien==2){float zal=exp(-pow((v-.4)/.2,2.))*smoothstep(.18,.62,u);cien=(1.-smoothstep(.26,.78,v))*mix(.55,1.,smoothstep(.2,.75,u));gleb=max(zal*.8,smoothstep(.55,1.,u)*(1.-smoothstep(.12,.62,v)));sk*=.75;}
   else{cien=1.-smoothstep(.2,.8,v);gleb=.38*exp(-pow((v-.4)/.18,2.))*smoothstep(.1,.6,u)+.3*(1.-smoothstep(0.,.16,v));sk*=.35;}
+  // osobny kolor w kaciku: litera V na zewnatrz powieki i miekki ogon w zalamaniu
+  if(uKacik>0.)gleb=max(smoothstep(.5,.96,u)*(1.-smoothstep(.2,.78,v)),.8*exp(-pow((v-.42)/.17,2.))*smoothstep(.26,.8,u));
   cien*=pocz*kon*nad;gleb*=pocz*kon*nad;
-  cien=max(cien,sk*.8)*(1.-otw);gleb=max(gleb,sk*.6)*(1.-otw);
+  cien=max(cien,sk*.8)*(1.-otw);gleb=max(gleb,sk*(uKacik>0.?smoothstep(.5,.95,ud)*1.6:.6))*(1.-otw);
   float bl=exp(-pow((u-.48)/.2,2.))*(1.-smoothstep(.1,.36,v))*nad*(1.-otw);
   vec2 ka=p-(wA+(uGora*.004-uOs*.004)*I);bl=max(bl,.75*exp(-dot(ka,ka)/pow(.024*I,2.))*(1.-otw));
   float kr=obrys(p,8+uK,64);kr=smoothstep(-ostre*.9,ostre,kr);
@@ -109,13 +113,14 @@ in vec2 vUv;uniform sampler2D uT;uniform vec2 uKrok;out vec4 o;void main(){vec4 
 export const CALOSC = `${G}
 in vec2 vUv;out vec4 wynik;
 uniform sampler2D uKl,uSk,uUs,uO1,uO2,uNi;uniform vec2 uWym;uniform float uIod,uLustro,uPodzial,uJest;
-uniform vec3 uK[11];uniform float uI[11];uniform vec3 uWarga,uSwiatlo;uniform float uEks,uWargaP;uniform int uFin;
+uniform vec3 uK[12];uniform float uI[12],uOmbre,uOdrzuc;uniform vec3 uWarga,uSwiatlo;uniform float uEks,uWargaP;uniform int uFin;
 uniform vec2 uSr,uOs,uDol;uniform float uPol;uniform vec4 uOkoA[2];${KOLOR}
-const int BAZA=0,BRONZ=1,ROZ=2,BLASK=3,CIEN=4,BLYSK=5,KRESKA=6,RZESY=7,BRWI=8,KONTUR=9,POMADKA=10;
+const int BAZA=0,BRONZ=1,ROZ=2,BLASK=3,CIEN=4,BLYSK=5,KRESKA=6,RZESY=7,BRWI=8,KONTUR=9,POMADKA=10,KACIK=11;
 float los(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*43.7);}
 float szum(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(los(i),los(i+vec2(1,0)),f.x),mix(los(i+vec2(0,1)),los(i+vec2(1,1)),f.x),f.y);}
 void main(){
   vec2 uv=vec2(mix(vUv.x,1.-vUv.x,uLustro),1.-vUv.y);vec4 kl=texture(uKl,uv);
+  if(uOdrzuc>.5&&gl_FragCoord.x<uPodzial)discard;
   if(uJest<.5||gl_FragCoord.x<uPodzial){wynik=vec4(kl.rgb,1.);return;}
   vec4 sk=texture(uSk,uv),us=texture(uUs,uv),o1=texture(uO1,uv),o2=texture(uO2,uv);
   if(max(max(max(sk.r,sk.g),max(sk.b,sk.a)),max(max(us.r,o1.r),max(max(o1.a,o2.r),max(o2.g,o2.b))))<.002){wynik=vec4(kl.rgb,1.);return;}
@@ -153,11 +158,12 @@ void main(){
   int ko=distance(px,uOkoA[0].xy)<distance(px,uOkoA[1].xy)?0:1;vec2 lp=px-uOkoA[ko].xy;lp=vec2(dot(lp,uOkoA[ko].zw),dot(lp,vec2(-uOkoA[ko].w,uOkoA[ko].z)))/uIod;
   if(o1.r+o1.b>.002){
     float zi=.93+.14*szum(lp*210.);vec3 st=clamp(STOS(CIEN),0.,1.6);
-    float w=clamp(o1.r*uI[CIEN]*zi,0.,1.),g=clamp(o1.g*uI[CIEN]*zi,0.,1.);
+    float w=clamp(o1.r*uI[CIEN]*zi,0.,1.),g=clamp(o1.g*uI[CIEN]*zi,0.,1.)*step(uI[KACIK],0.),kk=clamp(o1.g*uI[KACIK]*zi,0.,1.);
     // puder przykrywa zylki oraz zaczerwienienia powieki
     vec3 kry=mix(c,uCera*(Yl/Ys)*(Y/Yl),.35*w);
     c=kry*PIG(st,w*.82);
     c*=PIG(clamp(st*.7,.02,1.),g*.36);
+    if(kk>.001)c=mix(c,uCera*(Yl/Ys)*(Y/Yl),.2*kk)*PIG(clamp(STOS(KACIK),0.,1.4),kk*.86);
     float s=o1.b*uI[BLYSK];
     if(s>.002){float sw=clamp(Yl/Ys,.25,1.35);vec3 pe=uK[BLYSK]*uSwiatlo*Ys*1.25*sw;
       c=mix(c,pe*(Y/Yl),s*.5);
@@ -182,6 +188,8 @@ void main(){
     float ss=sg*fak;
     float cie=ss<1.?pow(ss,.94):1.+(uFin==0?.3:.42)*(1.-exp(-(ss-1.)*1.6));cie*=mix(.84,1.,smoothstep(0.,.3,us.b));
     vec3 P=uK[POMADKA]*barwa;
+    // ombre: brzeg w kolorze konturowki, srodek jasniejszy
+    if(uOmbre>0.){vec3 bg=ik>.001?uK[KONTUR]*barwa:P*.42;P=mix(mix(P,P*1.22+.012*barwa,uOmbre*.5*smoothstep(.45,.95,us.b)),bg,uOmbre*(1.-smoothstep(.04,.58,us.b)));}
     vec3 plama=c0*mix(vec3(1.),clamp(P/max(uWarga,vec3(.02)),0.,1.6),clamp(il*1.25,0.,1.));
     vec3 kry=P*cie;
     vec3 ku=mix(plama,kry,smoothstep(.12,.72,il)*(uFin==2?.55:1.));
