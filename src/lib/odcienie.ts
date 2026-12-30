@@ -1,6 +1,6 @@
 /**
  * Odcienie kreatora i dobor kosmetykow. Kazda pozycja listy to srodek trzech prawdziwych odcieni
- * z roznych produktow (narzedzia/listy.py), wiec do kazdego koloru z listy sa gotowe kosmetyki.
+ * z roznych produktow, glownie z Rossmanna (narzedzia/listy.py), wiec do kazdego koloru z listy sa gotowe kosmetyki.
  */
 import { signal } from "@preact/signals";
 import { PRODUCT_ORDER, type Finish, type LookConfig, type ProductName } from "../engine/look";
@@ -22,26 +22,26 @@ export function nazwaKoloru(k: ProductName, kolor: string): string {
   let naj = "", d = 4; for (const [, l] of ODCIENIE[k]) for (const [n, h] of l) { if (h === kolor) return n; const x = roznica(h, kolor); if (x < d) { d = x; naj = n; } }
   return naj || "Własny kolor";
 }
-export interface Kosmetyk { id: number; marka: string; linia: string; odcien: string; kolor: string; rodzaj: Rodzaj; cena: number | null; url: string; blask: boolean; wyk: Finish | null; ean: string }
+export interface Kosmetyk { id: number; marka: string; linia: string; odcien: string; kolor: string; rodzaj: Rodzaj; cena: number | null; url: string; sklep: string; ocena: number; opinie: number; blask: boolean; wyk: Finish | null; ean: string }
 export interface Dobrany extends Kosmetyk { d: number }
-interface Surowe { data: string; marki: string[]; rodzaje: Rodzaj[]; linie: [number, string][]; adresy: string[]; p: [number, string, string, number, number, number, string, number, string][] }
+interface Surowe { data: string; marki: string[]; sklepy: string[]; rodzaje: Rodzaj[]; linie: [number, string][]; adresy: string[]; p: [number, string, string, number, number, number, string, number, string, number, number, number][] }
 export const katalog = signal<{ data: string; lista: Kosmetyk[] } | null>(null);
 let wTrakcie: Promise<void> | null = null;
 /** Katalog wazy tyle co zdjecie, dlatego wczytuje sie dopiero, gdy jest potrzebny. */
 export const wczytajKatalog = () => (wTrakcie ??= import("../gen/kosmetyki.json").then((m) => {
-  const s = m.default as unknown as Surowe; katalog.value = { data: s.data, lista: s.p.map(([l, odcien, h, r, cena, a, reszta, f, ean], id) => ({ id, marka: s.marki[s.linie[l][0]], linia: s.linie[l][1], odcien, kolor: "#" + h, rodzaj: s.rodzaje[r], cena: cena || null, url: s.adresy[a] + reszta, blask: !!(f & 1), wyk: f & 2 ? "matte" : f & 8 ? "gloss" : f & 4 ? "satin" : null, ean })) };
+  const s = m.default as unknown as Surowe; katalog.value = { data: s.data, lista: s.p.map(([l, odcien, h, r, cena, a, reszta, f, ean, sk, ocena, opinie], id) => ({ id, marka: s.marki[s.linie[l][0]], linia: s.linie[l][1], odcien, kolor: "#" + h, rodzaj: s.rodzaje[r], cena: cena || null, url: s.adresy[a] + reszta, sklep: s.sklepy[sk], ocena, opinie, blask: !!(f & 1), wyk: f & 2 ? "matte" : f & 8 ? "gloss" : f & 4 ? "satin" : null, ean })) };
 }).catch((e) => { wTrakcie = null; throw e; }));
 /** Sam numer niewiele mowi, wiec dostaje podpis. */
 export const podpis = (o: string) => (/^[\d\s().]+$/.test(o) ? "Odcień " + o : o);
 export const pelnaNazwa = (x: Kosmetyk) => [x.marka, x.linia, x.odcien].join(" ");
-/** Najblizsze kosmetyki w danym kolorze: przede wszystkim odcien, potem rozne marki oraz takie wykonczenie, jakie widac w lustrze.
+/** Najblizsze kosmetyki w danym kolorze: przede wszystkim odcien, potem drogeria przed sklepami marek, rozne marki, sprawdzone przez wiele osob oraz takie wykonczenie, jakie widac w lustrze.
  * Blyszczyk i olejek sa przejrzyste, wiec trafiaja na liste tylko przy polysku. */
 export function dobierz(lista: Kosmetyk[], k: ProductName, kolor: string, wyk: Finish, ile: number, bez: (x: Kosmetyk) => boolean = () => false): Dobrany[] {
-  const cel = hexNaLab(kolor), kand = lista.filter((x) => RODZ[k].includes(x.rodzaj) && (k === "eyeshadow" ? !x.blask : k === "shimmer" ? x.blask : k === "lipstick" ? wyk === "gloss" || x.rodzaj === "pomadka" : true) && !bez(x)).map((x) => ({ ...x, d: deltaE(cel, hexNaLab(x.kolor)) })).sort((a, b) => a.d - b.d).slice(0, 90), w: Dobrany[] = [];
+  const cel = hexNaLab(kolor), kand = lista.filter((x) => RODZ[k].includes(x.rodzaj) && (k === "eyeshadow" ? !x.blask : k === "shimmer" ? x.blask : k === "lipstick" ? wyk === "gloss" || x.rodzaj === "pomadka" : true) && !bez(x)).map((x) => ({ ...x, d: deltaE(cel, hexNaLab(x.kolor)) })).sort((a, b) => a.d - b.d).slice(0, 160), w: Dobrany[] = [];
   while (w.length < ile && kand.length) {
     // w kazdej trojce trzy rozne produkty, w miare mozliwosci trzech marek
-    const trojka = w.slice(w.length - (w.length % 3)), ocena = (x: Dobrany) => x.d + Math.max(0, x.d - 3.5) * 2 + trojka.filter((y) => y.marka === x.marka).length * 1.2 + (k === "lipstick" && x.wyk && x.wyk !== wyk ? (wyk === "gloss" ? 3 : 0.4) : 0) + (x.cena ? 0 : 0.2);
-    let naj = -1, o = 1e9; kand.forEach((x, i) => { if (w.some((y) => y.marka === x.marka && y.linia === x.linia)) return; const c = ocena(x); if (c < o) { o = c; naj = i; } });
+    const trojka = w.slice(w.length - (w.length % 3)), ocena = (x: Dobrany) => x.d + Math.max(0, x.d - 3) * 3 + trojka.filter((y) => y.marka === x.marka).length * 1.2 + (k === "lipstick" && x.wyk && x.wyk !== wyk ? (wyk === "gloss" ? 3 : x.wyk === "gloss" ? 1.6 : 0.4) : 0) + (x.sklep === "Rossmann" ? 0 : 2) - Math.min(0.9, Math.log10(1 + x.opinie) * 0.35) * (x.ocena >= 4.3 ? 1 : 0);
+    let naj = -1, o = 1e9; kand.forEach((x, i) => { if (w.some((y) => y.marka === x.marka && (y.linia === x.linia || y.odcien === x.odcien))) return; const c = ocena(x); if (c < o) { o = c; naj = i; } });
     if (naj < 0) break; w.push(kand.splice(naj, 1)[0]);
   }
   return w;

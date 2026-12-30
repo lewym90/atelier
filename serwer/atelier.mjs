@@ -10,7 +10,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { odcienZHtml, ofertyZHtml, pasuje, mocneSlowa, ulozOferty, sklepZ, zl, norm, cytatPrawdziwy, domena, werdykt, htmlNaTekst, okna, vttNaTekst, koszt, przesiejTrendy, polacz } from './narzedzia.mjs';
 
-export const WERSJA = '1.3.0';
+export const WERSJA = '1.4.0';
 const E = process.env, PORT = Number(E.PORT || 19020), DANE = E.ATELIER_DANE || './dane';
 const YTDLP = E.ATELIER_YTDLP || 'yt-dlp', FFMPEG = E.ATELIER_FFMPEG || 'ffmpeg', FFPROBE = E.ATELIER_FFPROBE || 'ffprobe';
 const ORIGINS = (E.ATELIER_ORIGINS || 'https://lewym90.github.io,http://localhost:5199,http://localhost:4199').split(',');
@@ -326,13 +326,13 @@ async function odczytajCeny(adresy, q) {
   const oferty = ulozOferty(ok).slice(0, 14); for (const o of oferty) bez.delete(o.domena);
   return { oferty, bez_ceny: [...bez.values()].slice(0, 8), przejrzane };
 }
-/** Strony marek, z ktorych pochodza odcienie kreatora. Inglot nie wpuszcza programow, wiec go nie pytamy. */
-const STRONY_MAREK = new Set(['goldenrose.pl', 'wibo.pl', 'www.catrice.eu', 'www.essence.eu', 'www.kikocosmetics.com', 'www.nyxcosmetics.pl', 'www.maybelline.pl', ...(E.ATELIER_TEST ? ['127.0.0.1'] : [])]);
+/** Rossmann oraz strony marek, z ktorych pochodza odcienie kreatora. Inglot nie wpuszcza programow, wiec go nie pytamy. */
+const STRONY_MAREK = new Set(['www.rossmann.pl', 'goldenrose.pl', 'www.catrice.eu', 'www.essence.eu', 'www.kikocosmetics.com', ...(E.ATELIER_TEST ? ['127.0.0.1'] : [])]);
 /** Czy odcien nadal jest na stronie marki i ile kosztuje. null znaczy, ze nie wiadomo. Bez AI. */
 async function sprawdzOdcien(u, h) {
   const p = await pobierz(u.split('#')[0], 3e6); if (!p) return null;
   if (p.kod) return p.kod === 404 || p.kod === 410 ? { s: 'brak', c: null } : null;
-  const ost = (a) => decodeURIComponent(new URL(a).pathname).replace(/\/$/, '').split('/').pop(); if (ost(p.url) !== ost(u)) return { s: 'brak', c: null };
+  const ost = (a) => { const o = decodeURIComponent(new URL(a).pathname).replace(/\/$/, '').split('/').pop(); return /rossmann/.test(a) ? /,(\d+),\d+$/.exec(o)?.[1] ?? o : o; }; if (ost(p.url) !== ost(u)) return { s: 'brak', c: null };
   const { stan, cena } = odcienZHtml(p.tekst, h, /kikocosmetics/.test(p.url)); return { s: stan, c: cena };
 }
 /** Raz dziennie zaglada na te same strony. Bez AI, wiec nic nie kosztuje. */
